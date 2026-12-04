@@ -1,0 +1,401 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
+import { randomUUID } from 'node:crypto';
+import { one, rows, sql } from '../server/db.mjs';
+import handler from '../api/store.js';
+import { hash } from '../server/auth.mjs';
+for (const k of ['DATABASE_URL', 'VERCEL', 'NODE_ENV']) delete process.env[k];
+Object.assign(process.env, {
+  LOCAL_DB: ':memory:',
+  ADMIN_EMAIL: 'staff@example.test',
+  APP_URL: 'http://localhost:3000',
+  MAIL_FROM: 'store@example.test',
+  RESEND_API_KEY: 'fixture',
+  DISCORD_BOT_TOKEN: 'fixture',
+  DISCORD_GUILD_ID: '1',
+  DISCORD_ROLE_ID: '2',
+  GOOGLE_CLIENT_ID: 'fixture',
+  GOOGLE_CLIENT_SECRET: 'fixture',
+  DISCORD_CLIENT_ID: 'fixture',
+  DISCORD_CLIENT_SECRET: 'fixture',
+  BANGKOK_QR_URL: 'https://fixtures.invalid/b.png',
+  THUNG_NGERN_QR_URL: 'https://fixtures.invalid/t.png'
+});
+// Test only against a fresh, dedicated database. The ordinary suite uses in-memory SQLite.
+if (process.env.TIDALIS_TEST_DATABASE_URL) {
+  const url = new URL(process.env.TIDALIS_TEST_DATABASE_URL);
+  assert(['localhost','127.0.0.1'].includes(url.hostname) && url.pathname === '/tidalis_test');
+  process.env.DATABASE_URL = url.href;
+}
+const sent = [],
+  roles = [];
+const original = globalThis.fetch;
+globalThis.fetch = async (url, opts) => {
+  if (url === 'https://api.resend.com/emails') {
+    sent.push(JSON.parse(opts.body));
+    return Response.json({
+      id: 'example'
+    });
+  }
+  if (url.startsWith('https://discord.com/api/v10/guilds/')) {
+    roles.push(url);
+    return new Response(null, {
+      status: 204
+    });
+  }
+  if (url.includes('/token')) return Response.json({
+    access_token: 'fixture-token'
+  });
+  if (url.includes('openidconnect')) return Response.json({
+    sub: 'google-fixture',
+    email: 'google@example.test',
+    email_verified: true
+  });
+  if (url.endsWith('/users/@me')) return Response.json({
+    id: '987654321',
+    username: 'player-discord'
+  });
+  throw Error('Unexpected external call');
+};
+after(async () => {
+  await (await import('../server/postgres.mjs')).closeDatabase();
+  globalThis.fetch = original;
+});
+const player = {},
+  staff = {},
+  other = {};
+function call(action, body, jar = {}, extra = {}) {
+  return (async () => {
+    const req = Readable.from([]);
+    Object.assign(req, {
+      url: '/api/store?action=' + action,
+      method: body === undefined ? 'GET' : 'POST',
+      body,
+      headers: {
+        'content-type': 'application/json',
+        host: 'localhost:3000',
+        cookie: Object.entries(jar).map(([k, v]) => k + '=' + v).join('; '),
+        ...extra
+      }
+    });
+    const headers = {};
+    let raw = '';
+    const res = {
+      statusCode: 200,
+      setHeader(k, v) {
+        headers[k] = v;
+      },
+      getHeader(k) {
+        return headers[k];
+      },
+      writeHead(n, h = {}) {
+        this.statusCode = n;
+        Object.assign(headers, h);
+      },
+      end(s = '') {
+        raw = s;
+      }
+    };
+    await handler(req, res);
+    for (const c of headers['Set-Cookie'] || []) {
+      const [key, v] = c.split(';')[0].split('=');
+      jar[key] = v;
+    }
+    return {
+      status: res.statusCode,
+      body: raw ? JSON.parse(raw) : {},
+      location: headers.Location
+    };
+  })();
+}
+async function ok(action, body, jar = {}) {
+  const r = await call(action, body, jar);
+  assert.equal(r.status, 200, action + ': ' + JSON.stringify(r.body));
+  return r.body;
+}
+const signup = name => ({
+  username: name,
+  email: name + '@example.test',
+  password: 'test-only-password',
+  confirm: 'test-only-password',
+  discord: name,
+  accepted: true
+});
+const latest = (to, action) => sent.filter(m => m.to.includes(to) && m.text.includes('#' + action + '=')).at(-1)?.text.split('=').at(-1);
+const order = (product, more = {}) => ({
+  product,
+  options: [],
+  nonce: randomUUID(),
+  ...more
+});
+const slip = n => 'data:image/png;base64,' + Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('local-fixture-' + n)]).toString('base64');
+let uid, pass, skin, app, caseid;
+test('Realm Market application and commerce lifecycle', async t => {
+  await t.test('public catalog and server-side consent', async () => {
+    const s = await ok('state');
+    assert.equal(s.catalog.length, 4);
+    assert.equal(s.used, 0);
+    assert.equal((await call('signup', {
+      ...signup('p'),
+      accepted: false
+    })).status, 400);
+    assert.equal((await call('login', {}, player, {
+      origin: 'https://elsewhere.invalid'
+    })).status, 403);
+  });
+  await t.test('signup, hashed password, verify email and submit a seasonal application', async () => {
+    await ok('signup', signup('player'), player);
+    uid = (await ok('state', undefined, player)).user.id;
+    assert.notEqual((await one('SELECT password FROM users WHERE id=?', [uid])).password, signup('player').password);
+    await ok('profile', {
+      username: 'player',
+      discord: 'player',
+      ic: 'Moss',
+      oc: 'Blue',
+      age: 17
+    }, player);
+    assert.equal((await call('apply', {}, player)).status, 400);
+    await ok('verify', {
+      token: latest('player@example.test', 'verify')
+    }, player);
+    await ok('apply', {}, player);
+    app = (await ok('state', undefined, player)).application;
+    assert.equal(app.status, 'pending');
+    assert.equal((await call('apply', {}, player)).status, 409);
+    assert.equal((await call('order', order('pass'), player)).status, 403);
+  });
+  await t.test('only verified staff may approve; acceptance queues result email', async () => {
+    await ok('signup', signup('staff'), staff);
+    assert.equal((await call('admin', {}, staff)).status, 403);
+    await ok('verify', {
+      token: latest('staff@example.test', 'verify')
+    }, staff);
+    assert.equal((await call('admin', {}, player)).status, 403);
+    await ok('application-review', {
+      id: app.id,
+      status: 'approved',
+      note: 'Welcome'
+    }, staff);
+    assert(sent.some(x => x.subject.includes('ผลการสมัคร') && x.to[0] === 'player@example.test'));
+  });
+  await t.test('published content requires staff, preserves concurrent edits, and can be hidden', async () => {
+    const data = {id:'notice', title:'ข่าว', body:'ข้อความทดสอบ', revision:0};
+    assert.equal((await call('community-save', data)).status,401);
+    assert.equal((await call('community-save', data, player)).status,403);
+    assert.equal((await call('community-save', {...data,title:''}, staff)).status,400);
+    const writes = await Promise.all([call('community-save',data,staff),call('community-save',data,staff)]);
+    assert.deepEqual(writes.map(x => x.status).sort(),[200,409]);
+    assert.equal((await ok('state')).community.find(x => x.key === 'notice').title,data.title);
+    await ok('community-save', {id:'founders',body:' One  \n\n Two ',revision:0},staff);
+    assert.equal((await ok('state')).community.find(x => x.key === 'founders').body,'One\nTwo');
+    await ok('community-save', {...data,title:'',body:'',revision:1},staff);
+    assert.equal((await call('community-save',{...data,revision:1},staff)).status,409);
+    assert.equal((await ok('state')).community.find(x => x.key === 'notice').title,'');
+    assert.equal((await call('community-save',{...data,id:'unknown'},staff)).status,400);
+  });
+  await t.test('checkout is idempotent and ownership is enforced', async () => {
+    const b = order('pass');
+    pass = (await ok('order', b, player)).id;
+    assert.equal((await ok('order', b, player)).id, pass);
+    assert.equal((await call('order', order('pass'), player)).status, 409);
+    assert.equal((await call('proof', {
+      id: pass,
+      method: 'bangkok',
+      reference: 'T1111',
+      slip: slip(1)
+    }, staff)).status, 409);
+    await ok('proof', {
+      id: pass,
+      method: 'bangkok',
+      reference: 'T1111',
+      slip: slip(1)
+    }, player);
+    assert.equal((await call('slip', {
+      id: pass
+    }, player)).status, 403);
+    assert((await ok('slip', {
+      id: pass
+    }, staff)).image.startsWith('data:image/'));
+  });
+  await t.test('first approved payment and retried review create just one role job', async () => {
+    assert.equal((await ok('admin',{},staff)).workload.payments,1);
+    await ok('review', {
+      id: pass,
+      decision: 'approve'
+    }, staff);
+    assert.equal((await call('review', {
+      id: pass,
+      decision: 'approve'
+    }, staff)).status, 409);
+    assert.equal((await rows("SELECT id FROM outbox WHERE type='role'")).length, 1);
+    assert.equal((await ok('state', undefined, player)).hasPass, true);
+  });
+  await t.test('Google signup, Discord linking and state consumed once', async () => {
+    const social = {};
+    const start = await ok('oauth', {
+      provider: 'google',
+      mode: 'signup',
+      accepted: true
+    }, social);
+    const state = new URL(start.url).searchParams.get('state');
+    const cb = 'callback-google&code=fixture&state=' + state;
+    assert.equal((await call(cb, undefined, social)).location, '/register');
+    assert.match((await call(cb, undefined, social)).location, /#error=/);
+    assert.equal((await ok('state', undefined, social)).user.email, 'google@example.test');
+    const d = await ok('oauth', {
+      provider: 'discord',
+      mode: 'link'
+    }, player);
+    const q = 'callback-discord&code=fixture&state=' + new URL(d.url).searchParams.get('state');
+    assert.equal((await call(q, undefined, other)).location.includes('#error'), true);
+    assert.equal((await call(q, undefined, player)).location, '/orders');
+    await sql("UPDATE outbox SET lease_until=0 WHERE type='role'");
+    await ok('retry', {}, staff);
+    assert.equal(roles.length, 1);
+  });
+  await t.test('skin options priced server-side; duplicate transaction or slip denied; delivery works', async () => {
+    skin = (await ok('order', order('skin', {
+      file: 'https://fixtures.invalid/skin',
+      options: ['eyes', 'hair'],
+      total: 1
+    }), player)).id;
+    assert.equal((await one('SELECT total FROM orders WHERE id=?', [skin])).total, 180);
+    assert.equal((await call('proof', {
+      id: skin,
+      method: 'thung',
+      reference: 'T1111',
+      slip: slip(2)
+    }, player)).status, 409);
+    assert.equal((await call('proof', {
+      id: skin,
+      method: 'thung',
+      reference: 'T2222',
+      slip: slip(1)
+    }, player)).status, 409);
+    await ok('proof', {
+      id: skin,
+      method: 'thung',
+      reference: 'T2222',
+      slip: slip(2)
+    }, player);
+    await ok('review', {
+      id: skin,
+      decision: 'approve'
+    }, staff);
+    await ok('review', {
+      id: skin,
+      decision: 'deliver',
+      note: 'เสร็จแล้ว'
+    }, staff);
+    assert.equal(roles.length, 1);
+  });
+  await t.test('manual refund discussion and bounded resolution', async () => {
+    await ok('refund-open', {
+      id: skin,
+      message: 'ขอปรึกษาทีมงาน'
+    }, player);
+    caseid = (await ok('orders', {}, player)).refunds[0].id;
+    await ok('reply', {
+      id: caseid,
+      message: 'รับเรื่องแล้ว'
+    }, staff);
+    assert.equal((await call('refund-close', {
+      id: caseid,
+      amount: 999,
+      note: 'fixture'
+    }, staff)).status, 409);
+    await ok('refund-close', {
+      id: caseid,
+      amount: 100,
+      note: 'ตกลงคืน 100 บาท'
+    }, staff);
+    assert.equal((await ok('orders', {}, player)).refunds[0].amount, 100);
+  });
+  await t.test('two concurrent seasonal slots, cancellation releases unpaid slot and paid slots persist', async () => {
+    const special = await ok('order', order('special', {
+      file: 'https://fixtures.invalid/skin',
+      note: '1024 px'
+    }), player);
+    const testids = [special.id];
+    for (const n of ['second', 'third']) {
+      const v = randomUUID();
+      await sql('INSERT INTO users(id,username) VALUES(?,?)',[n,n]);
+      await sql("INSERT INTO orders(id,uid,season,product,total,selection,status,nonce) VALUES(?,?,1,'special',300,'[]','requested',?)", [v, n, v]);
+      testids.push(v);
+    }
+    const results = await Promise.all(testids.map(v => call('quote', {
+      id: v,
+      total: 450,
+      note: '24h'
+    }, staff)));
+    assert.deepEqual(results.map(r => r.status).sort(), [200, 200, 409]);
+    assert.equal((await ok('state')).used, 2);
+    assert.deepEqual((await ok('admin',{},staff)).slots.map(s => s.slot),[1,2]);
+    const held = await rows("SELECT id,uid FROM orders WHERE slot IS NOT NULL ORDER BY slot");
+    const mine = held.find(o => o.uid === uid);
+    assert(mine);
+    await ok('proof', {
+      id: mine.id,
+      method: 'bangkok',
+      reference: 'SPEC1',
+      slip: slip(3)
+    }, player);
+    await ok('review', {
+      id: mine.id,
+      decision: 'approve'
+    }, staff);
+    await ok('review', {
+      id: mine.id,
+      decision: 'deliver'
+    }, staff);
+    assert.equal((await ok('state')).used, 2);
+    await sql("UPDATE orders SET expires=1 WHERE status='awaiting'");
+    assert.equal((await ok('state')).used, 1);
+  });
+  await t.test('partner quote, new season, no mid-season admission', async () => {
+    const q = await ok('order', order('partner', {
+      note: 'ออกแบบสกิน'
+    }), player);
+    await ok('quote', {
+      id: q.id,
+      total: 500,
+      note: 'รวมไฟล์'
+    }, staff);
+    assert.equal((await one('SELECT total FROM orders WHERE id=?', [q.id])).total, 500);
+    await ok('season', {
+      status: 'playing'
+    }, staff);
+    assert.equal((await call('apply', {}, player)).status, 409);
+    await ok('season', {
+      status: 'closed'
+    }, staff);
+    await ok('season', {
+      status: 'new',
+      name: 'Season 02'
+    }, staff);
+    const s = await ok('state', undefined, player);
+    assert.equal(s.hasPass, false);
+    assert.equal(s.used, 0);
+    assert.equal(s.season.status, 'draft');
+  });
+  await t.test('password reset revokes sessions and works once', async () => {
+    await ok('forgot', {
+      email: 'player@example.test'
+    });
+    const key = latest('player@example.test', 'reset');
+    await ok('reset', {
+      token: key,
+      password: 'new-test-password'
+    });
+    assert.equal((await ok('state', undefined, player)).user, null);
+    assert.equal((await call('reset', {
+      token: key,
+      password: 'new-test-password'
+    })).status, 400);
+    await ok('login', {
+      email: 'player@example.test',
+      password: 'new-test-password'
+    }, player);
+  });
+});

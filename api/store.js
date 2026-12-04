@@ -1,0 +1,69 @@
+import { transaction } from '../server/postgres.mjs';
+import { previewState } from '../server/defaults.mjs';
+import { ensure } from '../server/db.mjs';
+import { auth, account, base, fail } from '../server/auth.mjs';
+import { apiStore, flush } from '../server/store.mjs';
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  const url = new URL(req.url, 'http://local'),
+    action = url.searchParams.get('action') || 'state',
+    callback = ['callback-google', 'callback-discord'].includes(action);
+  try {
+    if (req.method !== 'POST' && !(req.method === 'GET' && (action === 'state' || callback))) fail('วิธีการเรียกไม่ถูกต้อง', 405);
+    let b = {};
+    if (req.method === 'POST') {
+      const origin = req.headers.origin;
+      if (origin && (process.env.VERCEL || process.env.NODE_ENV === 'production' ? origin !== base() : new URL(origin).host !== req.headers.host)) fail('คำขอข้ามเว็บไซต์', 403);
+      if (!String(req.headers['content-type'] || '').startsWith('application/json')) fail('ต้องส่ง JSON', 415);
+      if (req.body !== undefined) b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;else {
+        let data = '';
+        for await (const chunk of req) {
+          data += chunk;
+          if (data.length > 1200000) fail('ไฟล์ใหญ่เกินไป', 413);
+        }
+        b = JSON.parse(data || '{}');
+      }
+      if (!b || Array.isArray(b) || typeof b !== 'object') fail('คำขอไม่ถูกต้อง');
+    }
+    if ((process.env.VERCEL || process.env.NODE_ENV === 'production') && !process.env.DATABASE_URL) {
+      if (action === 'state') {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify(previewState()));
+        return;
+      }
+      fail('ร้านอยู่ในโหมดตัวอย่าง ยังไม่เปิดทำรายการ', 503);
+    }
+    await ensure();
+    const u = await account(req);
+    const result = (await auth(action, req, res, b, u, url)) ?? (await transaction(() => apiStore(action, b, u), ['apply','application-review','season','order','quote','cancel','review'].includes(action)));
+    if (result.redirect) {
+      res.writeHead(303, {
+        Location: result.redirect
+      });
+      res.end();
+      return;
+    }
+    if (req.method === 'POST' && !['login', 'logout', 'orders', 'admin', 'slip'].includes(action)) await flush();
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify(result));
+  } catch (error) {
+    const conflict = error.code === '23505' || /UNIQUE constraint|SQLITE_CONSTRAINT_UNIQUE/.test(error.message);
+    const status = error.status || (conflict ? 409 : 500);
+    const msg = error.status ? error.message : conflict ? 'รายการนี้ถูกใช้หรือมีอยู่แล้ว กรุณาตรวจสอบอีกครั้ง' : 'ระบบยังไม่พร้อม กรุณาลองอีกครั้ง';
+    if (status === 500) console.error('store error', action, error.name);
+    if (callback) {
+      res.writeHead(303, {
+        Location: '/account/#error=' + encodeURIComponent(msg)
+      });
+      res.end();
+      return;
+    }
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8'
+    });
+    res.end(JSON.stringify({
+      error: msg
+    }));
+  }
+}

@@ -1,0 +1,16 @@
+@font-face {font-family:TidalisThai;src:url('/assets/thai.ttf') format('truetype');font-weight:100 549;font-display:swap;unicode-range:U+0E00-0E7F,U+200B-200D,U+25CC}
+@font-face {font-family:TidalisThai;src:url('/assets/thai-bold.ttf') format('truetype');font-weight:550 950;font-display:swap;unicode-range:U+0E00-0E7F,U+200B-200D,U+25CC}
+:root {
+  color-scheme: light;
+  --paper: #f6f4eb;
+  --surface: #fffef8;
+  --ink: #183c3a;
+  --teal: #155954;
+  --muted: #4b6460;
+  --hair: #cecfc0;
+  --sage: #e5ede2;
+  --gold: #ae8c4d;
+}
+.identity { display:inline-flex; align-items:center; gap:10px; color:var(--ink); font:500 26px/1 Georgia,serif; letter-spacing:-.05em; white-space:nowrap }
+.identity img { width:42px; height:42px; object-fit:contain; border-radius:50%; background:#153b39; padding:5px }
+@media(max-width:660px) { .identity {font-size:22px} .identity img {width:31px;height:31px} }

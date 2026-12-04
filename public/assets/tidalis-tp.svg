@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 16 234 192"><defs><linearGradient id="gold-foil-grad" gradientUnits="userSpaceOnUse" x1="43" y1="32" x2="216" y2="183">
+            <stop id="gold-stop-1" offset="0%" stop-color="#f9ebce" />
+            <stop id="gold-stop-2" offset="48%" stop-color="#e5cb99" />
+            <stop id="gold-stop-3" offset="100%" stop-color="#bfa068" />
+          </linearGradient><linearGradient id="teal-foil-grad" x1="15%" y1="15%" x2="85%" y2="90%">
+            <stop id="teal-stop-1" offset="0%" stop-color="#3fb3b0" />
+            <stop id="teal-stop-2" offset="52%" stop-color="#278788" />
+            <stop id="teal-stop-3" offset="100%" stop-color="#175961" />
+          </linearGradient></defs><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path
+            stroke="url(#gold-foil-grad)"
+            stroke-width="6" d="M 96 184 L 96 86 C 96 76, 86 78, 72 78 C 56 78, 46 72, 43 63 C 52 70, 68 70, 84 62 C 102 52, 114 34, 134 34 C 154 34, 166 50, 162 68 C 159 81, 146 87, 135 81 C 127 77, 126 67, 132 61 C 137 56, 144 58, 145 64"
+          /><path
+            stroke="url(#gold-foil-grad)"
+            stroke-width="6" d="M 112 184 L 112 72"
+          /><path
+            stroke="url(#teal-foil-grad)"
+            stroke-width="6" d="M 122 65 C 127 83, 146 92, 164 81 C 183 69, 208 62, 226 78 C 244 94, 244 128, 224 144 C 208 157, 184 156, 174 166 C 169 171, 168 178, 168 184 L 154 184"
+          /><path
+            stroke="url(#gold-foil-grad)"
+            stroke-width="6" d="M 154 184 L 154 114 C 154 96, 172 86, 194 86 C 214 86, 226 98, 226 114 C 226 130, 212 140, 190 140 C 172 140, 161 148, 155 162"
+          /></g></svg>
