@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { one, rows, sql } from '../server/db.mjs';
 import handler from '../api/store.js';
-import { hash } from '../server/auth.mjs';
+import { staffOnly } from '../server/discord.mjs';
 for (const k of ['DATABASE_URL', 'VERCEL', 'NODE_ENV']) delete process.env[k];
 Object.assign(process.env, {
   LOCAL_DB: ':memory:',
@@ -14,7 +14,10 @@ Object.assign(process.env, {
   RESEND_API_KEY: 'fixture',
   DISCORD_BOT_TOKEN: 'fixture',
   DISCORD_GUILD_ID: '1',
-  DISCORD_ROLE_ID: '2',
+  DISCORD_PASS_ROLE_ID: '2',
+  DISCORD_SKIN_ROLE_ID: '3',
+  DISCORD_STAFF_ROLE_ID: '4',
+  DISCORD_CHARACTER_CHANNEL_ID: '5',
   GOOGLE_CLIENT_ID: 'fixture',
   GOOGLE_CLIENT_SECRET: 'fixture',
   DISCORD_CLIENT_ID: 'fixture',
@@ -30,6 +33,12 @@ if (process.env.TIDALIS_TEST_DATABASE_URL) {
 }
 const sent = [],
   roles = [];
+const messages = [];
+const staffChannel = {id:'5', guild_id:'1', type:0, permission_overwrites:[
+  {type:0,id:'1',deny:'1024',allow:'0'}, {type:0,id:'4',deny:'0',allow:'1024'},
+  {type:1,id:'fixture',deny:'0',allow:'1024'}
+]};
+let privateChannel = false;
 const original = globalThis.fetch;
 globalThis.fetch = async (url, opts) => {
   if (url === 'https://api.resend.com/emails') {
@@ -38,7 +47,16 @@ globalThis.fetch = async (url, opts) => {
       id: 'example'
     });
   }
+  if (url === 'https://discord.com/api/v10/channels/5') {
+    return Response.json(privateChannel ? staffChannel : {...staffChannel,permission_overwrites:[]});
+  }
+  if (url === 'https://discord.com/api/v10/channels/5/messages') {
+    assert.equal(opts.method,'POST');
+    messages.push(JSON.parse(opts.body));
+    return Response.json({id:'sent'});
+  }
   if (url.startsWith('https://discord.com/api/v10/guilds/')) {
+    assert.equal(opts.method,'PUT');
     roles.push(url);
     return new Response(null, {
       status: 204
@@ -159,9 +177,11 @@ test('Realm Market application and commerce lifecycle', async t => {
     await ok('verify', {
       token: latest('player@example.test', 'verify')
     }, player);
-    await ok('apply', {}, player);
+    await ok('apply', {character_details:'นักทำแผนที่ @everyone'}, player);
     app = (await ok('state', undefined, player)).application;
     assert.equal(app.status, 'pending');
+    assert.equal(messages.length,0);
+    assert.equal((await one("SELECT status FROM outbox WHERE type='character'")).status,'pending');
     assert.equal((await call('apply', {}, player)).status, 409);
     assert.equal((await call('order', order('pass'), player)).status, 403);
   });
@@ -172,6 +192,22 @@ test('Realm Market application and commerce lifecycle', async t => {
       token: latest('staff@example.test', 'verify')
     }, staff);
     assert.equal((await call('admin', {}, player)).status, 403);
+    const unsafe = [
+      {...staffChannel,id:'other'}, {...staffChannel,guild_id:'other'}, {...staffChannel,type:11},
+      {...staffChannel,permission_overwrites:staffChannel.permission_overwrites.slice(1)},
+      ...[0,1].map(type => ({...staffChannel,permission_overwrites:[
+        ...staffChannel.permission_overwrites,{type,id:'public',allow:'1024',deny:'0'}]}))
+    ];
+    for (const channel of unsafe) assert.equal(staffOnly(channel,process.env),false);
+    privateChannel = true;
+    await ok('retry',{},staff);
+    await ok('retry',{},staff);
+    assert.equal(messages.length,1);
+    assert.match(messages[0].content,/Moss/);
+    assert.match(messages[0].content,/นักทำแผนที่ @everyone/);
+    assert(!messages[0].content.includes('Blue') && !messages[0].content.includes('example.test'));
+    assert.deepEqual(messages[0].allowed_mentions,{parse:[]});
+    assert.equal((await one("SELECT status FROM outbox WHERE type='character'")).status,'done');
     await ok('application-review', {
       id: app.id,
       status: 'approved',
@@ -228,7 +264,7 @@ test('Realm Market application and commerce lifecycle', async t => {
       id: pass,
       decision: 'approve'
     }, staff)).status, 409);
-    assert.equal((await rows("SELECT id FROM outbox WHERE type='role'")).length, 1);
+    assert.equal((await rows("SELECT id FROM outbox WHERE type='payment-role'")).length, 1);
     assert.equal((await ok('state', undefined, player)).hasPass, true);
   });
   await t.test('Google signup, Discord linking and state consumed once', async () => {
@@ -250,9 +286,9 @@ test('Realm Market application and commerce lifecycle', async t => {
     const q = 'callback-discord&code=fixture&state=' + new URL(d.url).searchParams.get('state');
     assert.equal((await call(q, undefined, other)).location.includes('#error'), true);
     assert.equal((await call(q, undefined, player)).location, '/orders');
-    await sql("UPDATE outbox SET lease_until=0 WHERE type='role'");
+    await sql("UPDATE outbox SET lease_until=0 WHERE type='payment-role'");
     await ok('retry', {}, staff);
-    assert.equal(roles.length, 1);
+    assert.deepEqual(roles,['https://discord.com/api/v10/guilds/1/members/987654321/roles/2']);
   });
   await t.test('skin options priced server-side; duplicate transaction or slip denied; delivery works', async () => {
     skin = (await ok('order', order('skin', {
@@ -288,7 +324,10 @@ test('Realm Market application and commerce lifecycle', async t => {
       decision: 'deliver',
       note: 'เสร็จแล้ว'
     }, staff);
-    assert.equal(roles.length, 1);
+    assert.deepEqual(roles.map(x => x.split('/').at(-1)),['2','3']);
+    const mine = (await ok('orders',{},player)).paymentRoles;
+    assert.deepEqual(mine.map(x => x.id).sort(),['paid-pass-'+uid,'paid-skin-'+uid]);
+    assert(mine.every(r => r.status === 'done'));
   });
   await t.test('manual refund discussion and bounded resolution', async () => {
     await ok('refund-open', {
@@ -378,6 +417,15 @@ test('Realm Market application and commerce lifecycle', async t => {
     assert.equal(s.hasPass, false);
     assert.equal(s.used, 0);
     assert.equal(s.season.status, 'draft');
+    assert.equal(roles.length,2);
+    const customers = [['partnerBuyer','partner'],['specialBuyer','special']];
+    for (const [buyer,product] of customers) {
+      await sql('INSERT INTO users(id,username) VALUES(?,?)',[buyer,buyer]);
+      await sql("INSERT INTO orders(id,uid,season,product,total,selection,status,nonce) VALUES(?,?,1,?,100,'[]','awaiting',?)",[buyer,buyer,product,buyer]);
+      await sql("UPDATE orders SET status='paid',paid_at=CURRENT_TIMESTAMP WHERE id=?",[buyer]);
+    }
+    const jobs = await rows("SELECT id FROM outbox WHERE type='payment-role' ORDER BY id");
+    assert.deepEqual(jobs.map(j=>j.id).sort(),['paid-pass-'+uid,'paid-skin-'+uid,'paid-skin-specialBuyer'].sort());
   });
   await t.test('password reset revokes sessions and works once', async () => {
     await ok('forgot', {

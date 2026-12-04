@@ -37,12 +37,15 @@ export async function migrate(seed) {
     await tx.unsafe('SELECT pg_advisory_xact_lock(941320,1)');
     await tx.unsafe('CREATE SCHEMA IF NOT EXISTS tidalis');
     await tx.unsafe('CREATE TABLE IF NOT EXISTS tidalis.migrations(version text PRIMARY KEY)');
-    const [version] = await tx.unsafe("SELECT version FROM tidalis.migrations WHERE version='202612040001'");
-    if (version) return;
-    const schema = readFileSync(new URL('../supabase/migrations/202612040001_tidalis.sql',import.meta.url),'utf8');
-    await tx.unsafe(schema).simple();
-    await seed();
-    await tx.unsafe("INSERT INTO tidalis.migrations(version) VALUES('202612040001')");
+    for (const migration of ['202612040001_tidalis','202612050001_discord']) {
+      const version = migration.split('_')[0];
+      const applied = await tx.unsafe('SELECT version FROM tidalis.migrations WHERE version=$1',[version]);
+      if (applied.length) continue;
+      const schema = readFileSync(new URL('../supabase/migrations/' + migration + '.sql',import.meta.url),'utf8');
+      await tx.unsafe(schema).simple();
+      if (version === '202612040001') await seed();
+      await tx.unsafe('INSERT INTO tidalis.migrations(version) VALUES($1)',[version]);
+    }
   });
 }
 export async function closeDatabase() { if (client) await client.end(); }

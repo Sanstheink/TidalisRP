@@ -1,3 +1,4 @@
+import {grantPaymentRole, sendCharacter} from './discord.mjs';
 import { sql, one, rows } from './db.mjs';
 import { id, fail, field, hash, now, publicUser, isAdmin, enqueue } from './auth.mjs';
 const active = () => one("SELECT * FROM seasons ORDER BY id DESC LIMIT 1");
@@ -62,7 +63,7 @@ export async function apiStore(action, b, u) {
     if (!u.verified) fail('กรุณายืนยันอีเมลก่อนส่งใบสมัคร');
     if (!u.terms) fail('กรุณายอมรับข้อกำหนด');
     const s = await active();
-    await changed("INSERT INTO applications(id,uid,season,ic,oc,age) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM seasons WHERE id=? AND status='open') ON CONFLICT(uid,season) DO NOTHING", [id(), u.id, s.id, u.ic, u.oc, u.age, s.id]);
+    await changed("INSERT INTO applications(id,uid,season,ic,oc,age,character_details) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM seasons WHERE id=? AND status='open') ON CONFLICT(uid,season) DO NOTHING", [id(), u.id, s.id, u.ic, u.oc, u.age, field(b.character_details ?? '', 0, 1000), s.id]);
     return {
       ok: true
     };
@@ -74,7 +75,7 @@ export async function apiStore(action, b, u) {
       refunds: await rows('SELECT * FROM refunds WHERE uid=? ORDER BY rowid DESC', [u.id]),
       messages: await rows('SELECT m.* FROM messages m JOIN refunds r ON r.id=m.case_id WHERE r.uid=? ORDER BY m.id', [u.id]),
       qr: qr(),
-      role: !!u.role_granted
+      paymentRoles: await rows("SELECT id,status FROM outbox WHERE type='payment-role' AND id IN (?,?)", ['paid-pass-' + u.id, 'paid-skin-' + u.id])
     };
   }
   if (action === 'order') {
@@ -298,19 +299,15 @@ export async function flush() {
           signal: AbortSignal.timeout(5000)
         });
         if (!resp.ok) throw Error('mail');
+      } else if (job.type === 'payment-role') {
+        const user = await one('SELECT discord_id FROM users WHERE id=?',[p.uid]);
+        await grantPaymentRole(user?.discord_id,p.kind);
+      } else if (job.type === 'character') {
+        const character = await one(`SELECT a.id,a.ic,a.character_details,s.name AS season_name,u.discord_name
+          FROM applications a JOIN seasons s ON s.id=a.season JOIN users u ON u.id=a.uid WHERE a.id=?`, [p.application]);
+        await sendCharacter(character,job.id);
       } else {
-        const user = await one('SELECT discord_id FROM users WHERE id=?', [p.uid]);
-        if (!user?.discord_id || !process.env.DISCORD_BOT_TOKEN || !process.env.DISCORD_GUILD_ID || !process.env.DISCORD_ROLE_ID) throw Error('not configured');
-        const path = [process.env.DISCORD_GUILD_ID, 'members', user.discord_id, 'roles', process.env.DISCORD_ROLE_ID].join('/');
-        const resp = await fetch('https://discord.com/api/v10/guilds/' + path, {
-          method: 'PUT',
-          headers: {
-            Authorization: 'Bot ' + process.env.DISCORD_BOT_TOKEN
-          },
-          signal: AbortSignal.timeout(5000)
-        });
-        if (!resp.ok) throw Error('discord');
-        await sql('UPDATE users SET role_granted=1 WHERE id=?', [p.uid]);
+        throw Error('Unknown outbox job');
       }
       await sql("UPDATE outbox SET status='done',payload='{}' WHERE id=?", [job.id]);
     } catch {

@@ -1,10 +1,11 @@
 import { items, esc, btn, baht, input, txt, form, submit, box, back, statuses, label } from './ui.js';
 import { chat } from './player.js';
+const jobLabels = {mail:'ส่งอีเมล', 'payment-role':'มอบยศชำระเงิน', character:'ส่งใบสมัครตัวละคร'};
 const attr = id => `data-id="${esc(id)}"`;
 const choose = (name, values) => `<label>เลือกการดำเนินการ<select name="${name}">${values.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
 export function admin(S, D, tab = 'overview') {
   if (!D) return `<div class="wrap page">${back()}<p>เฉพาะบัญชีแอดมินที่ยืนยันอีเมลแล้ว</p>${!S.user ? btn('เข้าสู่ระบบ', '/account/#login') : ''}</div>`;
-  const apps = D.applications.map(a => `<div class="item"><div class="row"><b>${esc(a.ic)} · ${esc(a.oc)}</b>${statuses(a.status)}</div><p class="compact muted">ซีซัน ${a.season} · อายุ ${a.age} · ${esc(a.email)} · Discord ${esc(a.discord_name)}</p>${a.status === 'pending' ? form('application-review', choose('status', [['approved', 'ผ่านการสมัคร'], ['rejected', 'ไม่ผ่าน']]) + txt('หมายเหตุแจ้งผล', 'note', '', '') + submit('บันทึกผลและแจ้งอีเมล'), attr(a.id)) : ''}</div>`).join('');
+  const apps = D.applications.map(a => `<div class="item"><div class="row"><b>${esc(a.ic)} · ${esc(a.oc)}</b>${statuses(a.status)}</div><p class="compact muted">ซีซัน ${a.season} · อายุ ${a.age} · ${esc(a.email)} · Discord ${esc(a.discord_name)}</p>${a.character_details ? '<p>' + esc(a.character_details) + '</p>' : ''}${a.status === 'pending' ? form('application-review', choose('status', [['approved', 'ผ่านการสมัคร'], ['rejected', 'ไม่ผ่าน']]) + txt('หมายเหตุแจ้งผล', 'note', '', '') + submit('บันทึกผลและแจ้งอีเมล'), attr(a.id)) : ''}</div>`).join('');
   const orders = D.orders.map(o => {
     const file = o.file_url ? `<a class="textlink" href="${esc(o.file_url)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์ไฟล์จากผู้เล่น</a>` : '';
     const review = ['review', 'requested', 'paid'].includes(o.status) ? form('review', choose('decision', o.status === 'review' ? [['approve', 'ยืนยันเงินเข้าร้านแล้ว'], ['reject', 'ปฏิเสธหลักฐาน']] : o.status === 'paid' ? [['deliver', 'ส่งมอบงานแล้ว']] : [['reject', 'ปฏิเสธคำขอ']]) + txt('หมายเหตุ (จำเป็นเมื่อปฏิเสธ)', 'note', '', '') + submit('บันทึกการตรวจ'), attr(o.id)) : '';
@@ -22,7 +23,7 @@ export function admin(S, D, tab = 'overview') {
   const tabs = {
     overview: 'ภาพรวม', applications: 'ใบสมัครผู้เล่น', orders: 'ออเดอร์และสลิป',
     refunds: 'คำร้องคืนเงิน', season: 'ซีซันและคิวพิเศษ', catalog: 'บริการและราคา',
-    site: 'ประกาศและทีมงาน', jobs: 'อีเมลและยศ Discord'
+    site: 'ประกาศและทีมงาน', jobs: 'อีเมลและงาน Discord'
   };
   if (!Object.hasOwn(tabs, tab)) tab = 'overview';
   const href = key => '/admin#' + key;
@@ -53,7 +54,7 @@ export function admin(S, D, tab = 'overview') {
     case 'season': body = seasonPanel + form('season', choose('status', next) + (D.season.status === 'closed' ? input('ชื่อซีซันใหม่', 'name') : '') + submit('เปลี่ยนสถานะซีซัน')); break;
     case 'catalog': body = catalog + '<hr><h3>ออปชันสกิน</h3>' + D.options.map(option).join('<hr>') + '<hr>' + option({price:0,enabled:true}); break;
     case 'site': body = '<p>รายการที่บันทึกจะแสดงบนหน้าแรกทันที ล้างข้อความในรายการเพื่อซ่อน</p>' + [['notice','ประกาศจากทีม'],['founders','ผู้สร้าง'],['staff','ทีมงาน'],['admins','แอดมิน']].map(([key,caption]) => editor(key,caption)).join('<hr>'); break;
-    case 'jobs': body = (D.pending.map(j => esc(j.type) + ' · ' + esc(j.status)).join('<br>') || '<p>ไม่มีงานค้างส่ง</p>') + form('retry', submit('ลองส่งงานที่ค้างอีกครั้ง')); break;
+    case 'jobs': body = (D.pending.map(j => esc(jobLabels[j.type] || j.type) + ' · ' + esc(label(j.status))).join('<br>') || '<p>ไม่มีงานค้างส่ง</p>') + form('retry', submit('ลองส่งงานที่ค้างอีกครั้ง')); break;
   }
   const navigation = Object.entries(tabs).map(([key, title]) =>
     '<a href="' + href(key) + '"' + (tab === key ? ' aria-current="page"' : '') + '>' + title + '</a>').join('');

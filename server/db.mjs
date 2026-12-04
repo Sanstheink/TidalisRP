@@ -1,6 +1,6 @@
 import {postgresQuery, migrate} from './postgres.mjs';
 import { defaultServices, defaultOptions } from './defaults.mjs';
-import { triggers } from "./triggers.mjs";
+import { triggers, discordMigration } from "./triggers.mjs";
 import { readFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
@@ -35,6 +35,14 @@ export async function init() {
   if (process.env.DATABASE_URL) return migrate(seed);
   for (const statement of schema.split(';').map(x => x.trim()).filter(Boolean)) await sql(statement);
   for (const trigger of triggers) await sql(trigger);
+  sqlite.exec('BEGIN IMMEDIATE');
+  try {
+    if (!sqlite.prepare("SELECT 1 FROM pragma_table_info('applications') WHERE name='character_details'").get()) sqlite.exec(discordMigration);
+    sqlite.exec('COMMIT');
+  } catch (error) {
+    sqlite.exec('ROLLBACK');
+    throw error;
+  }
   await seed();
 }
 async function seed() {
