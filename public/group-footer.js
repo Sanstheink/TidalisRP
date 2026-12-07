@@ -7,7 +7,7 @@ const columns = [
 
 export function groupFooter() {
   const navigation = columns.map(([title, links]) => `<div class="td-foot-column"><h2>${title}</h2><ul>${links.map(([name, url]) => `<li><a href="${url}">${name}</a></li>`).join('')}</ul></div>`).join('');
-  return `<div class="td-panorama"><img src="/assets/realm.webp" alt="" loading="lazy" width="1536" height="1024"><span aria-hidden="true">TIDALIS</span></div>
+  return `<div class="td-panorama"><img src="/assets/city-promenade.webp" alt="" loading="lazy" width="2048" height="921"><span aria-hidden="true">TIDALIS</span></div>
     <div class="td-paper"><div class="td-foot-frame">
       <div class="td-foot-main"><div class="td-foot-brand"><a href="/" aria-label="Tidalis Group หน้าแรก"><img src="/assets/tidalis-tp.svg" alt="" loading="lazy" width="40" height="40"><span>TIDALIS GROUP</span></a><p>คณะบุคคลไทดาลิส<br>กลุ่มผู้สร้างโปรเจกต์ Minecraft Roleplay</p></div>
         <nav class="td-foot-nav" aria-label="เมนูส่วนท้าย">${navigation}</nav>

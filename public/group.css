@@ -41,3 +41,23 @@ h2{font-size:clamp(24px,2.45vw,37px);line-height:1.4;font-weight:650;letter-spac
 @media(max-width:850px){.frame,.mast-inner{width:92%}.mainnav,.nav-actions{gap:12px}.crew-card{grid-template-columns:1fr}.hero-copy h1{font-size:78px}.cover{gap:4%}.hero-links{gap:12px}.crew-grid{gap:15px}}
 @media(max-width:660px){.mast-inner{min-height:63px;gap:10px;flex-wrap:wrap}.nav-actions{margin-left:auto;gap:6px}.account-link,.menu-toggle{padding:5px 10px}.menu-toggle:not([hidden]){display:block}.mainnav{order:3;display:none;width:100%;padding:6px 0 12px;gap:18px}.mainnav.expanded{display:flex}.cover{grid-template-columns:1fr;gap:21px;padding:26px 0}.hero-copy h1{font-size:clamp(54px,13.1vw,80px);line-height:1;margin:8px 0;white-space:nowrap}.hero-copy br{display:none}.hero-copy h1 em{margin-left:.13em}.intro{line-height:1.6}.hero-copy .intro br{display:block}.hero-links{margin-top:11px}.seascape{min-height:clamp(235px,65vw,360px);border-radius:40% 40% 10px 10px / 29% 29% 10px 10px}.brand-stage{width:125px;top:41%}.signature-title{font-size:17px}.signature-sub{font-size:8px;margin-top:3px}.motion-tools{bottom:8px;right:9px}.journal{grid-template-columns:1fr;gap:28px;padding:24px 0 30px}.bulletin{border-left:0;padding:0}.crew-grid{grid-template-columns:1fr}.crew-card{grid-template-columns:70px 1fr}.crew-card img{width:70px;height:83px}.crew-section{padding:25px 0}.join{align-items:start;flex-direction:column;padding-block:29px}.feature-copy h3{font-size:32px}.eyeline{font-size:12px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
+
+.join.frame {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(24px, 4vw, 54px);
+  margin-block: 32px;
+  border-radius: 16px;
+  background: #213328;
+  color: #fff;
+}
+.join-scene, .join::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.join-scene { z-index: -2; object-fit: cover; object-position: center 62%; }
+.join::before { content: ''; z-index: -1; background: linear-gradient(90deg, #10251bea, #10251bb0 55%, #10251b50); }
+.join p { color: #faf7ee; }

@@ -6,7 +6,7 @@ export function projectPage(state) {
   return `<div class="wrap project-page">
     <a href="/#projects" class="crumb">กลับไปยังโปรเจกต์ของไทดาลิส</a>
     <section class="hero project-scene">
-      <img class="scene" src="/assets/realm.webp" alt="เมืองริมแม่น้ำในโลกของ Tidalis RP">
+      <img class="scene" src="/assets/city-pier.webp" alt="ชายหาดและชิงช้าสวรรค์บนท่าเรือในโลกของ Tidalis RP">
       <div class="hero-copy"><div class="eyebrow">TIDALIS GROUP · MINECRAFT ROLEPLAY</div>
         <h1>Tidalis <span>RP</span></h1>
         <p>รับบทเป็นตัวละครของคุณเอง และร่วมสร้างเรื่องราวกับผู้เล่นคนอื่น ตลอดซีซันของไทดาลิส</p>
