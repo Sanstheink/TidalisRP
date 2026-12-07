@@ -1,3 +1,4 @@
+import { diagnosticCode } from '../server/diagnostics.mjs';
 import { transaction } from '../server/postgres.mjs';
 import { previewState } from '../server/defaults.mjs';
 import { ensure } from '../server/db.mjs';
@@ -9,6 +10,7 @@ export default async function handler(req, res) {
   const url = new URL(req.url, 'http://local'),
     action = url.searchParams.get('action') || 'state',
     callback = ['callback-google', 'callback-discord'].includes(action);
+  let stage = 'request';
   try {
     if (req.method !== 'POST' && !(req.method === 'GET' && (action === 'state' || callback))) fail('วิธีการเรียกไม่ถูกต้อง', 405);
     let b = {};
@@ -34,8 +36,11 @@ export default async function handler(req, res) {
       }
       fail('ร้านอยู่ในโหมดตัวอย่าง ยังไม่เปิดทำรายการ', 503);
     }
+    stage = 'database-init';
     await ensure();
+    stage = 'session';
     const u = await account(req);
+    stage = action === 'state' ? 'read-state' : 'handle-action';
     const result = (await auth(action, req, res, b, u, url)) ?? (await transaction(() => apiStore(action, b, u), ['apply','application-review','season','order','quote','cancel','review'].includes(action)));
     if (result.redirect) {
       res.writeHead(303, {
@@ -44,6 +49,7 @@ export default async function handler(req, res) {
       res.end();
       return;
     }
+    stage = 'send-jobs';
     if (req.method === 'POST' && !['login', 'logout', 'orders', 'admin', 'slip'].includes(action)) await flush();
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify(result));
@@ -51,7 +57,7 @@ export default async function handler(req, res) {
     const conflict = error.code === '23505' || /UNIQUE constraint|SQLITE_CONSTRAINT_UNIQUE/.test(error.message);
     const status = error.status || (conflict ? 409 : 500);
     const msg = error.status ? error.message : conflict ? 'รายการนี้ถูกใช้หรือมีอยู่แล้ว กรุณาตรวจสอบอีกครั้ง' : 'ระบบยังไม่พร้อม กรุณาลองอีกครั้ง';
-    if (status === 500) console.error('store error', action, error.name);
+    if (status === 500) console.error('store error', 'stage=' + (error.tidalisStage || stage), 'code=' + diagnosticCode(error));
     if (callback) {
       res.writeHead(303, {
         Location: '/account/#error=' + encodeURIComponent(msg)
