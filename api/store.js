@@ -50,7 +50,7 @@ export default async function handler(req, res) {
       return;
     }
     stage = 'send-jobs';
-    if (req.method === 'POST' && !['login', 'logout', 'orders', 'admin', 'slip'].includes(action)) await flush();
+    if (req.method === 'POST' && !['oauth', 'login', 'logout', 'orders', 'admin', 'slip'].includes(action)) await flush();
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify(result));
   } catch (error) {

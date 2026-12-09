@@ -181,12 +181,23 @@ document.addEventListener('click', async e => {
         consent?.reportValidity();
         return;
       }
-      const d = await api('oauth', {
-        provider: t.dataset.oauth,
-        mode: t.dataset.mode,
-        accepted: !!consent?.checked
-      });
-      location.assign(d.url);
+      const feedback = t.closest('form')?.querySelector('.err');
+      const buttons = [...(t.parentElement?.querySelectorAll('[data-oauth]') || [])];
+      for (const button of buttons) button.disabled = true;
+      if (feedback) feedback.textContent = '';
+      try {
+        const d = await api('oauth', {
+          provider: t.dataset.oauth,
+          mode: t.dataset.mode,
+          accepted: !!consent?.checked
+        });
+        location.assign(d.url);
+      } catch (error) {
+        if (feedback) feedback.textContent = error.message;
+        else toast(error.message);
+      } finally {
+        for (const button of buttons) button.disabled = false;
+      }
     } else if (t.hasAttribute('data-logout')) {
       await api('logout', {});
       go('/');

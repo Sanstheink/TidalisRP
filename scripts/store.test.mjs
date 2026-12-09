@@ -267,6 +267,39 @@ test('Realm Market application and commerce lifecycle', async t => {
     assert.equal((await rows("SELECT id FROM outbox WHERE type='payment-role'")).length, 1);
     assert.equal((await ok('state', undefined, player)).hasPass, true);
   });
+  await t.test('production OAuth uses the www origin for both providers and modes', async t => {
+    const previous = process.env.VERCEL_ENV;
+    t.after(() => {
+      if (previous === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = previous;
+    });
+    process.env.VERCEL_ENV = 'production';
+    const origin = 'https://www.tidalis.site';
+    const headers = {host: 'www.tidalis.site', origin};
+    for (const provider of ['google', 'discord']) {
+      for (const mode of ['signup', 'login']) {
+        const start = await call('oauth', {provider, mode, accepted:true}, {}, headers);
+        assert.equal(start.status, 200);
+        assert.equal(new URL(start.body.url).searchParams.get('redirect_uri'),
+          origin + '/api/store?action=callback-' + provider);
+      }
+    }
+    const denied = await call('oauth', {provider:'discord', mode:'signup', accepted:false}, {}, headers);
+    assert.equal(denied.status, 400);
+    const previousVercel = process.env.VERCEL;
+    try {
+      process.env.VERCEL = '1';
+      const foreign = await call('oauth', {provider:'google',mode:'login'}, {}, {...headers,origin:'https://another.example'});
+      assert.equal(foreign.status, 403);
+      if (!process.env.DATABASE_URL) {
+        const allowed = await call('oauth', {provider:'google',mode:'login'}, {}, headers);
+        assert.equal(allowed.status, 503); // Origin accepted; isolated test has no production database.
+      }
+    } finally {
+      if (previousVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = previousVercel;
+    }
+  });
   await t.test('Google signup, Discord linking and state consumed once', async () => {
     const social = {};
     const start = await ok('oauth', {

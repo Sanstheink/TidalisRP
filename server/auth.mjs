@@ -36,6 +36,8 @@ export const publicUser = u => u ? {
 } : null;
 export const isAdmin = u => !!(u?.email && u.verified && u.email.toLowerCase() === process.env.ADMIN_EMAIL?.trim().toLowerCase());
 export const base = () => {
+  // The public production origin must match both the browser and the registered OAuth redirects.
+  if (process.env.VERCEL_ENV === 'production') return 'https://www.tidalis.site';
   if (process.env.APP_URL) return new URL(process.env.APP_URL).origin;
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL) return new URL('https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL)).origin;
   if (process.env.NODE_ENV === 'production') fail('ยังไม่ได้ตั้งค่าโดเมนร้าน', 503);

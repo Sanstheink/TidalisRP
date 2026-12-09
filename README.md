@@ -25,14 +25,14 @@
 1. ใน Supabase เปิด **Connect → Transaction pooler** แล้วคัดลอก PostgreSQL URI (พอร์ต 6543) แทนที่รหัสผ่านใน URI และเข้ารหัสอักขระพิเศษของรหัสผ่านแบบ URL
 2. ใน Vercel เลือก repo และ branch ที่มี `vercel.json` ใช้ Root Directory ของโปรเจกต์, Preset **Other**, Node.js **24.x** และคำสั่งติดตั้งปกติจาก `package-lock.json`
 3. ตั้ง **DATABASE_URL** ฝั่งเซิร์ฟเวอร์ใน Vercel แล้ว Deploy หรือ Redeploy เมื่อเรียก API ครั้งแรก ระบบสร้างตาราง ดัชนี ทริกเกอร์ และซีซันฉบับร่างโดยอัตโนมัติในสคีมา `tidalis` ใช้บัญชีฐานข้อมูลที่มีสิทธิ์สร้างสคีมา ไม่ต้องนำ publishable key หรือ service role key ไปใส่หน้าเว็บ
-4. หากใช้โดเมนส่วนตัว ให้ตั้ง **APP_URL** เป็น origin เช่น `https://rp.example.com` เมื่อเว้นว่าง ระบบใช้โดเมนของ Vercel สำหรับลิงก์ยืนยันและ callback
+4. TidalisRP บน Vercel Production ใช้ `https://www.tidalis.site` เป็น origin สำหรับตรวจคำขอ ลิงก์อีเมล และ OAuth callback ส่วน Preview และการพัฒนาใช้ **APP_URL** ของสภาพแวดล้อมนั้น
 5. ก่อนเปิดรับสมัครจริง กำหนดอีเมลแอดมิน ผู้ส่งอีเมล ช่องทางรับเงิน และข้อมูลบริการที่เปิดใช้ตามตาราง จากนั้นเข้าบัญชีที่ยืนยันอีเมลแล้วที่ `/admin` เพื่อตั้งราคา เปิดซีซัน และเผยแพร่ประกาศ
 
 ฐานข้อมูลใหม่เริ่มต้นโดยไม่มีผู้เล่นหรือออเดอร์ หากมีข้อมูลจากระบบ SQLite/Turso เดิม ต้องย้ายข้อมูลแยกต่างหาก การตั้งค่า DATABASE_URL จะไม่คัดลอกประวัติเดิม
 
 | ตัวแปร | การใช้งาน |
 |---|---|
-| APP_URL | Origin จริง เช่น https://rp.example.com ใช้สร้างลิงก์อีเมลและ OAuth callback |
+| APP_URL | Origin สำหรับการพัฒนาและ Preview ส่วน Vercel Production ใช้ https://www.tidalis.site |
 | DATABASE_URL | PostgreSQL URI จาก Supabase Transaction pooler เฉพาะเซิร์ฟเวอร์ |
 | SUPABASE_CA_CERT | ใบรับรอง CA ในรูปแบบ PEM สำหรับโครงการที่ต้องใช้ CA เพิ่มเติม |
 | ADMIN_EMAIL | อีเมลผู้ดูแลที่ยืนยันแล้ว |
@@ -49,8 +49,8 @@
 
 ลงทะเบียน redirect URI ให้ตรงกับโดเมนจริง รวม query string
 
-- Google ใช้ `https://YOUR-DOMAIN/api/store?action=callback-google`
-- Discord ใช้ `https://YOUR-DOMAIN/api/store?action=callback-discord`
+- Google ใช้ `https://www.tidalis.site/api/store?action=callback-google`
+- Discord ใช้ `https://www.tidalis.site/api/store?action=callback-discord`
 
 ## ตั้งค่า Discord สำหรับรับใบสมัครและมอบยศ
 
