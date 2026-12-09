@@ -4,7 +4,7 @@ const jobLabels = {mail:'ส่งอีเมล', 'payment-role':'มอบย
 const attr = id => `data-id="${esc(id)}"`;
 const choose = (name, values) => `<label>เลือกการดำเนินการ<select name="${name}">${values.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
 export function admin(S, D, tab = 'overview') {
-  if (!D) return `<div class="wrap page">${back()}<p>เฉพาะบัญชีแอดมินที่ยืนยันอีเมลแล้ว</p>${!S.user ? btn('เข้าสู่ระบบ', '/account/#login') : ''}</div>`;
+  if (!D) return `<div class="wrap page">${back()}<h1 class="page-title">หลังบ้านแอดมิน</h1><p>เฉพาะบัญชีแอดมินที่ยืนยันอีเมลแล้ว</p>${!S.user ? btn('เข้าสู่ระบบ', '/account/#login') : ''}</div>`;
   const apps = D.applications.map(a => `<div class="item"><div class="row"><b>${esc(a.ic)} · ${esc(a.oc)}</b>${statuses(a.status)}</div><p class="compact muted">ซีซัน ${a.season} · อายุ ${a.age} · ${esc(a.email)} · Discord ${esc(a.discord_name)}</p>${a.character_details ? '<p>' + esc(a.character_details) + '</p>' : ''}${a.status === 'pending' ? form('application-review', choose('status', [['approved', 'ผ่านการสมัคร'], ['rejected', 'ไม่ผ่าน']]) + txt('หมายเหตุแจ้งผล', 'note', '', '') + submit('บันทึกผลและแจ้งอีเมล'), attr(a.id)) : ''}</div>`).join('');
   const orders = D.orders.map(o => {
     const file = o.file_url ? `<a class="textlink" href="${esc(o.file_url)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์ไฟล์จากผู้เล่น</a>` : '';

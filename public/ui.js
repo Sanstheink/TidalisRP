@@ -72,7 +72,7 @@ export const txt = (caption, name, value = '', extra = 'required') => `<label>${
 export const opt = (name, caption) => `<label class="check"><input name="${name}" type="checkbox"> <span>${caption}</span></label>`;
 export const submit = t => `<button class="btn" type="submit">${t}</button>`;
 export const box = (title, body, cls = '') => `<section class="panel ${cls}"><h2>${title}</h2>${body}</section>`;
-export const form = (type, body, attrs = '') => `<form class="form" data-form="${type}" ${attrs}>${body}<div class="err" role="alert"></div></form>`;
+export const form = (type, body, attrs = '') => `<form method="post" class="form" data-form="${type}" ${attrs}>${body}<div class="err" role="alert"></div></form>`;
 export const back = () => `<a class="crumb" href="/market">${I('back')} กลับหน้าร้าน</a>`;
 export const price = (k, c) => k === 'partner' ? 'ขอใบเสนอราคา' : (k === 'pass' ? '' : 'เริ่ม ') + baht(c?.price || 0);
 export function brand() {
@@ -88,11 +88,16 @@ export function catalog(S, filter = 'all') {
 export function home(S) {
   return `<div class="wrap"><section class="hero"><img class="scene" src="/assets/city-cafe.webp" alt="ร้านกาแฟริมถนนในเมือง Tidalis RP"><div class="hero-copy"><div class="eyebrow"><i class="rule"></i> MINECRAFT ROLEPLAY</div><h1>Tidalis <span>Market</span></h1><p>ร้านค้าสำหรับผู้เล่นโรลเพลย์ สมัครเข้าเล่นซีซัน<br>นำเข้าสกิน และจองแอดออนสำหรับตัวละครของคุณ</p><div class="actions">${btn(I('grid') + ' ดูบริการทั้งหมด', '/market#catalog')}${btn(I('ticket') + ' สมัครเข้าโปรเจกต์', '/register', 'secondary')}</div></div><div class="scene-status"><span class="dot ${S.season.status === 'open' ? '' : 'off'}"></span>${esc(S.season.name)} · ${label(S.season.status)}</div></section><section class="catalog" id="catalog"><div id="catalog-body">${catalog(S)}</div><div class="info-bar">${I('book')}<span><strong>ก่อนเข้าเล่น</strong> อ่านเงื่อนไขการสมัคร การชำระเงิน และการขอคืนเงินของโปรเจกต์</span><a href="/policy/terms">อ่านข้อกำหนด</a></div></section></div>`;
 }
-export function shell(S) {
-  const p = location.pathname,
-    u = S?.user;
+export function pageHeader(p, u) {
   const link = (href, name, on) => `<a class="${on ? 'active' : ''}" href="${href}">${name}</a>`;
-  document.querySelector('#top').innerHTML = `<div class="wrap bar">${brand()}<nav class="nav" aria-label="เมนูหลัก">${link('/projects/tidalis-rp', 'โปรเจกต์ RP', p.startsWith('/projects'))}${link('/market', 'บริการผู้เล่น', p === '/market' || p.startsWith('/service'))}${link('/register', 'สมัครเข้าโปรเจกต์', p === '/register')}${link('/orders', 'ออเดอร์ของฉัน', p === '/orders')}${u?.admin ? link('/admin', 'แอดมิน', p === '/admin') : ''}</nav><div class="end">${u ? btn(I('user') + ' ' + esc(u.username || 'บัญชีของฉัน'), '/account/#profile', 'secondary') : btn(I('user') + ' เข้าสู่ระบบ', '/account/#login', 'secondary login-link')}<button class="btn secondary menu-btn" data-menu aria-label="เปิดเมนู" aria-expanded="false">${I('menu')}</button></div></div>`;
+  const groupPage = ['/projects', '/news', '/members'].includes(p);
+  const links = groupPage
+    ? link('/projects', 'โปรเจกต์', p === '/projects') + link('/news', 'ข่าวจากทีม', p === '/news') + link('/members', 'คนของไทดาลิส', p === '/members')
+    : `${link('/projects/tidalis-rp', 'โปรเจกต์ RP', p.startsWith('/projects'))}${link('/market', 'บริการผู้เล่น', p === '/market' || p.startsWith('/service'))}${link('/register', 'สมัครเข้าโปรเจกต์', p === '/register')}${link('/orders', 'ออเดอร์ของฉัน', p === '/orders')}${u?.admin ? link('/admin', 'แอดมิน', p === '/admin') : ''}`;
+  return `<div class="wrap bar">${brand()}<nav class="nav" aria-label="เมนูหลัก">${links}</nav><div class="end">${u ? btn(I('user') + ' ' + esc(u.username || 'บัญชีของฉัน'), '/account/#profile', 'secondary') : btn(I('user') + ' เข้าสู่ระบบ', '/account/#login', 'secondary login-link')}<button class="btn secondary menu-btn" data-menu aria-label="เปิดเมนู" aria-expanded="false">${I('menu')}</button></div></div>`;
+}
+export function shell(S) {
+  document.querySelector('#top').innerHTML = pageHeader(location.pathname, S?.user);
   document.querySelector('#bottom').innerHTML = groupFooter();
 }
 export function policy(kind) {

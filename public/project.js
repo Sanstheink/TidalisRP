@@ -4,7 +4,7 @@ export function projectPage(state) {
   const { season } = state;
   const action = state.user && state.application ? 'ดูสถานะใบสมัคร' : 'สมัครเข้าโปรเจกต์';
   return `<div class="wrap project-page">
-    <a href="/#projects" class="crumb">กลับไปยังโปรเจกต์ของไทดาลิส</a>
+    <a href="/projects" class="crumb">กลับไปยังโปรเจกต์ของไทดาลิส</a>
     <section class="hero project-scene">
       <img class="scene" src="/assets/city-pier.webp" alt="ชายหาดและชิงช้าสวรรค์บนท่าเรือในโลกของ Tidalis RP">
       <div class="hero-copy"><div class="eyebrow">TIDALIS GROUP · MINECRAFT ROLEPLAY</div>
@@ -19,8 +19,8 @@ export function projectPage(state) {
         <li>ส่งใบสมัครของซีซันและรอผลทางอีเมล หากผ่านการคัดเลือกจึงชำระค่าเข้า</li>
         <li>หลังแอดมินตรวจยอดแล้ว ผู้เล่นที่เชื่อม Discord จะได้รับยศชำระค่าเซิร์ฟหรือยศชำระค่านำเข้าสกินตามรายการที่ซื้อ</li></ol>
       </section>
-      <section class="panel"><div class="category">SEASON</div><h2>${esc(season.name)}</h2>
-        ${statuses(season.status)}<p class="project-note">เปิดรับผู้เล่นก่อนเริ่มซีซัน ทีมงานจะแจ้งวันจบตามการดำเนินเรื่อง</p>
+      <section class="panel"><div class="category">SEASON</div><h2>${esc(season?.name || 'ซีซันของโปรเจกต์')}</h2>
+        ${season ? statuses(season.status) : ''}<p class="project-note">เปิดรับผู้เล่นก่อนเริ่มซีซัน ทีมงานจะแจ้งวันจบตามการดำเนินเรื่อง</p>
         <a href="/policy/terms" class="textlink">อ่านข้อกำหนดก่อนสมัคร</a>
       </section>
     </div>

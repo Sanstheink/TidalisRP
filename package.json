@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "test": "node --test scripts/store.test.mjs",
-    "db:init": "node scripts/init.mjs"
+    "db:init": "node scripts/init.mjs",
+    "build": "node scripts/build.mjs"
   },
   "dependencies": {
     "postgres": "3.4.8"

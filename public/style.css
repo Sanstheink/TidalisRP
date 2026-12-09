@@ -909,3 +909,11 @@ dialog img {
 .end .btn.secondary { border-radius:99px }
 .nav.open { flex-wrap:wrap }
 @media(min-width:761px){ .bar .nav {margin-left:auto} .bar .end{margin-left:0} }
+
+.directory-feature {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:center;gap:2rem}
+.directory-feature img,.member-directory img {width:100%;object-fit:cover;border-radius:12px;display:block}
+.directory-feature img {aspect-ratio:2/1}
+.member-directory {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.member-directory img {aspect-ratio:1.8;object-position:center 30%;margin-bottom:1rem}
+.notice-text {white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:700px){.member-directory,.directory-feature{grid-template-columns:1fr}}

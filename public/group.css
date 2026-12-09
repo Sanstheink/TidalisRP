@@ -61,3 +61,5 @@ h2{font-size:clamp(24px,2.45vw,37px);line-height:1.4;font-weight:650;letter-spac
 .join-scene { z-index: -2; object-fit: cover; object-position: center 62%; }
 .join::before { content: ''; z-index: -1; background: linear-gradient(90deg, #10251bea, #10251bb0 55%, #10251b50); }
 .join p { color: #faf7ee; }
+
+@media(max-width:400px){.mast-inner{column-gap:4px;width:96%}.mast .identity span{font-size:15px}.nav-actions .signup-link{font-size:13px}}

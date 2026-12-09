@@ -1,3 +1,4 @@
+import { directoryPage, publicPage } from './pages.js';
 import { esc, baht, home, catalog, shell, policy, btn } from './ui.js';
 import { accountPage, register, service, orderPage } from './player.js';
 import { projectPage } from './project.js';
@@ -34,21 +35,26 @@ function go(url) {
 }
 async function render(top = false) {
   const current = ++epoch,
-    path = location.pathname,
-    hash = location.hash.slice(1);
+    path = location.pathname.replace(/\/$/, ''),
+    hash = location.hash.slice(1) || (path === '/account/signup' ? 'signup' : '');
   try {
     const state = await api('state');
     if (current !== epoch) return;
     S = state;
     shell(S);
     let html;
-    if (path === '/projects/tidalis-rp') html = projectPage(S);
+    if (['/projects', '/news', '/members'].includes(path)) html = directoryPage(path, S);
+    else if (path === '/projects/tidalis-rp') html = projectPage(S);
     else if (path === '/market') html = home(S);else if (path.startsWith('/account')) {
       html = accountPage(S, hash);
       if (hash.startsWith('error=')) toast(decodeURIComponent(hash.slice(6)));
     } else if (path === '/register') html = register(S);else if (path.startsWith('/policy/')) html = policy(path.endsWith('privacy') ? 'privacy' : 'terms');else if (path.startsWith('/service/')) html = service(S, path.split('/')[2]);else if (path === '/orders') html = orderPage(S, S.user ? await api('orders', {}) : null);else if (path === '/admin') html = admin(S, S.user?.admin ? await api('admin', {}) : null, hash);else html = '<div class="wrap page">ไม่พบหน้าเว็บ ' + btn('กลับหน้าร้าน', '/market') + '</div>';
     if (current !== epoch) return;
-    main.innerHTML = html;
+    // Keep an already displayed sign-in form intact while the session check completes.
+    const authForm = main.querySelector('[data-form="login"], [data-form="signup"]');
+    const keepForm = path.startsWith('/account') && !S.user && authForm &&
+      (hash === 'signup' || hash === 'singup' ? authForm.dataset.form === 'signup' : (!hash || hash === 'login') && authForm.dataset.form === 'login');
+    if (!keepForm) main.innerHTML = html;
     document.title = path === '/market' ? 'บริการผู้เล่น · Tidalis RP' : (main.querySelector('h1')?.textContent || 'หน้าร้าน') + ' · Tidalis Group';
     if (path === '/market' && hash === 'catalog') document.querySelector('#catalog').scrollIntoView();
     else if(path === '/projects/tidalis-rp' && hash === 'guide') document.querySelector('#guide').scrollIntoView();
@@ -58,8 +64,9 @@ async function render(top = false) {
     });
   } catch (e) {
     if (current !== epoch) return;
+    S = undefined;
     shell(S);
-    main.innerHTML = '<div class="wrap page"><p class="alert">' + esc(e.message) + '</p><button class="btn secondary" data-reload>โหลดอีกครั้ง</button></div>';
+    main.innerHTML = (publicPage(path, hash) || '') + '<div class="wrap page"><p class="alert">' + esc(e.message) + '</p><button class="btn secondary" data-reload>โหลดอีกครั้ง</button></div>';
   }
 }
 async function slipData(file) {

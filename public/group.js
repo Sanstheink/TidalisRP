@@ -14,6 +14,7 @@ async function showSeason() {
   if (data.user) {
     const account = document.querySelector('#group-account');
     account.href = '/account/#profile';
+    document.querySelector('#group-signup').hidden = true;
     account.querySelector('span').textContent = 'บัญชีของฉัน';
   }
   if (!data.season || data.preview) return;

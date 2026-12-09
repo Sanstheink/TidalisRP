@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "outputDirectory": "public",
+  "outputDirectory": "dist",
   "functions": {
     "api/store.js": {
       "includeFiles": "{server/**,supabase/migrations/**}",
@@ -12,40 +12,6 @@
       "maxDuration": 30
     }
   },
-  "rewrites": [
-    {
-      "source": "/account/:path*",
-      "destination": "/portal.html"
-    },
-    {
-      "source": "/register",
-      "destination": "/portal.html"
-    },
-    {
-      "source": "/orders",
-      "destination": "/portal.html"
-    },
-    {
-      "source": "/admin",
-      "destination": "/portal.html"
-    },
-    {
-      "source": "/policy/:path*",
-      "destination": "/portal.html"
-    },
-    {
-      "source": "/service/:path*",
-      "destination": "/portal.html"
-    },
-    {
-      "source": "/market",
-      "destination": "/portal.html"
-    },
-    {
-      "source": "/projects/tidalis-rp",
-      "destination": "/portal.html"
-    }
-  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -74,5 +40,8 @@
       "path": "/api/maintenance",
       "schedule": "0 2 * * *"
     }
-  ]
+  ],
+  "buildCommand": "npm run build",
+  "cleanUrls": true,
+  "trailingSlash": false
 }

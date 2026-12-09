@@ -2,7 +2,8 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import handler from '../api/store.js';
-const root = resolve('public'),
+await import('./build.mjs');
+const root = resolve('dist'),
   mime = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -16,7 +17,9 @@ const server = http.createServer(async (req, res) => {
   try {
     const p = new URL(req.url, 'http://local').pathname;
     if (p === '/api/store') return handler(req, res);
-    const file = resolve(root, '.' + (p === '/' ? '/index.html' : /^\/(account|register|orders|admin|service|policy|market|projects)(\/|$)/.test(p) ? '/portal.html' : decodeURIComponent(p)));
+    const path = decodeURIComponent(p).replace(/\/$/, '');
+    const name = !path ? '/index.html' : extname(path) ? path : path + '.html';
+    const file = resolve(root, '.' + name);
     if (!file.startsWith(root + sep)) {
       res.writeHead(403);
       return res.end();
