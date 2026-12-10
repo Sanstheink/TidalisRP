@@ -2,7 +2,7 @@ import { diagnosticCode } from '../server/diagnostics.mjs';
 import { transaction } from '../server/postgres.mjs';
 import { previewState } from '../server/defaults.mjs';
 import { ensure } from '../server/db.mjs';
-import { auth, account, base, fail } from '../server/auth.mjs';
+import { auth, account, base, fail, cookie, publicUser } from '../server/auth.mjs';
 import { apiStore, flush } from '../server/store.mjs';
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -12,7 +12,7 @@ export default async function handler(req, res) {
     callback = ['callback-google', 'callback-discord'].includes(action);
   let stage = 'request';
   try {
-    if (req.method !== 'POST' && !(req.method === 'GET' && (action === 'state' || callback))) fail('วิธีการเรียกไม่ถูกต้อง', 405);
+    if (req.method !== 'POST' && !(req.method === 'GET' && (['state','session','policies'].includes(action) || callback))) fail('วิธีการเรียกไม่ถูกต้อง', 405);
     let b = {};
     if (req.method === 'POST') {
       const origin = req.headers.origin;
@@ -28,6 +28,11 @@ export default async function handler(req, res) {
       }
       if (!b || Array.isArray(b) || typeof b !== 'object') fail('คำขอไม่ถูกต้อง');
     }
+    if (action === 'session' && !cookie(req, 'realm_session')) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      return res.end(JSON.stringify({user:null}));
+    }
+    if (action === 'state' && req.method === 'GET') b.view = url.searchParams.get('view');
     if ((process.env.VERCEL || process.env.NODE_ENV === 'production') && !process.env.DATABASE_URL) {
       if (action === 'state') {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -41,7 +46,7 @@ export default async function handler(req, res) {
     stage = 'session';
     const u = await account(req);
     stage = action === 'state' ? 'read-state' : 'handle-action';
-    const result = (await auth(action, req, res, b, u, url)) ?? (await transaction(() => apiStore(action, b, u), ['apply','application-review','season','order','quote','cancel','review'].includes(action)));
+    const result = action === 'session' ? {user:publicUser(u)} : (await auth(action, req, res, b, u, url)) ?? (await transaction(() => apiStore(action, b, u), ['apply','application-review','season','order','quote','cancel','review'].includes(action)));
     if (result.redirect) {
       res.writeHead(303, {
         Location: result.redirect

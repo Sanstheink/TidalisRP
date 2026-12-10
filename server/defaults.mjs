@@ -42,9 +42,6 @@ export function previewState() {
     user: null,
     application: null,
     hasPass: false,
-    catalog: defaultServices,
-    options: defaultOptions,
-    used: 0,
-    methods: []
+    community: []
   };
 }

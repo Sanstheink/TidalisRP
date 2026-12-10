@@ -1,16 +1,18 @@
 import { items, esc, btn, policy } from './ui.js';
-import { accountPage, orderPage } from './player.js';
+import { accountPage } from './player.js';
 import { projectPage } from './project.js';
-import { admin } from './admin.js';
 
 const titles = {
   '/projects': 'โปรเจกต์ของไทดาลิส', '/news': 'ข่าวจากทีม', '/members': 'คนของไทดาลิส',
-  '/projects/tidalis-rp': 'Tidalis RP', '/account': 'เข้าสู่ระบบ', '/account/signup': 'สมัครบัญชีผู้เล่น',
+  '/projects/tidalis-rp': 'Tidalis RP', '/account': 'บัญชีผู้เล่น', '/login':'เข้าสู่ระบบ', '/profile':'บัญชีของฉัน', '/forgot-password':'ลืมรหัสผ่าน', '/signup': 'สมัครบัญชีผู้เล่น',
   '/register': 'สมัครเข้าโปรเจกต์', '/market': 'บริการผู้เล่น', '/orders': 'ออเดอร์ของฉัน',
   '/admin': 'หลังบ้านแอดมิน', '/policy/terms': 'ข้อกำหนดการให้บริการ', '/policy/privacy': 'นโยบายความเป็นส่วนตัว',
   ...Object.fromEntries(Object.entries(items).map(([key, item]) => ['/service/' + key, item.name]))
 };
 export { titles };
+
+export const accountModes = {'/login':'login','/signup':'signup','/profile':'profile','/forgot-password':'forgot'};
+export const memberPage = path => path === '/market' || path === '/orders' || path.startsWith('/service/');
 
 const roles = [
   ['founders', 'ผู้สร้าง', 'วางทิศทางของกลุ่มและออกแบบโลกโรลเพลย์'],
@@ -43,14 +45,10 @@ export function directoryPage(path, state) {
 export function publicPage(path, hash = '') {
   const directory = directoryPage(path);
   if (directory) return directory;
-  if (path.startsWith('/account')) return accountPage({}, hash || (path === '/account/signup' ? 'signup' : 'login'));
+  if (accountModes[path] || path === '/account') return accountPage({}, hash || accountModes[path] || 'login');
   if (path.startsWith('/policy/')) return policy(path.split('/')[2]);
   if (path === '/projects/tidalis-rp') return projectPage({});
-  if (path === '/orders') return orderPage({}, null);
-  if (path === '/admin') return admin({}, null);
-  if (path === '/market') return framed(path, '<div class="cards">' + Object.entries(items).map(([key, item]) =>
-    `<a class="card" href="/service/${key}"><div class="art"><img src="/assets/${key}.webp" alt=""></div><div class="cardbody"><h2>${item.name}</h2><p>${item.desc}</p></div></a>`).join('') + '</div>');
-  if (path === '/register') return framed(path, '<section class="panel"><p>เข้าสู่ระบบเพื่อกรอกข้อมูลตัวละครและติดตามผลการสมัคร</p>' + btn('เข้าสู่ระบบ','/account/#login') + ' ' + btn('สมัครบัญชี','/account/signup','secondary') + '</section>');
-  const item = path.startsWith('/service/') && items[path.split('/')[2]];
-  if (item) return framed(path, '<section class="panel"><p>' + item.desc + '</p>' + btn('กลับไปดูบริการ','/market','secondary') + '</section>');
+  if (path === '/admin') return framed(path, '<p>เฉพาะบัญชีแอดมินที่ยืนยันอีเมลแล้ว</p>' + btn('เข้าสู่ระบบ','/login'));
+  if (memberPage(path)) return accountPage({}, 'login');
+  if (path === '/register') return framed(path, '<section class="panel"><p>เข้าสู่ระบบเพื่อกรอกข้อมูลตัวละครและติดตามผลการสมัคร</p>' + btn('เข้าสู่ระบบ','/login') + ' ' + btn('สมัครบัญชี','/signup','secondary') + '</section>');
 }

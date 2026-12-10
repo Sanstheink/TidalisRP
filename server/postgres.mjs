@@ -38,11 +38,18 @@ export async function migrate(seed) {
   let stage = 'database-connect';
   await transaction(async () => {
     const tx = transactions.getStore();
+    const migrations = ['202612040001_tidalis','202612050001_discord','202612100001_policies','202612100002_staff'];
+    const [registry] = await tx.unsafe("SELECT to_regclass('tidalis.migrations') AS name");
+    if (registry.name) {
+      const applied = await tx.unsafe('SELECT version FROM tidalis.migrations');
+      const versions = new Set(applied.map(row => row.version));
+      if (migrations.every(name => versions.has(name.split('_')[0]))) return;
+    }
     stage = 'migration-registry';
     await tx.unsafe('SELECT pg_advisory_xact_lock(941320,1)');
     await tx.unsafe('CREATE SCHEMA IF NOT EXISTS tidalis');
     await tx.unsafe('CREATE TABLE IF NOT EXISTS tidalis.migrations(version text PRIMARY KEY)');
-    for (const migration of ['202612040001_tidalis','202612050001_discord']) {
+    for (const migration of migrations) {
       const version = migration.split('_')[0];
       const applied = await tx.unsafe('SELECT version FROM tidalis.migrations WHERE version=$1',[version]);
       if (applied.length) continue;
@@ -53,6 +60,9 @@ export async function migrate(seed) {
       if (version === '202612040001') {
         stage = 'database-seed';
         await seed();
+      }
+      if (version === '202612100002' && process.env.ADMIN_EMAIL?.trim()) {
+        await tx.unsafe('INSERT INTO tidalis.admin_users(user_id) SELECT id FROM tidalis.users WHERE verified=1 AND lower(email)=$1 ON CONFLICT DO NOTHING', [process.env.ADMIN_EMAIL.trim().toLowerCase()]);
       }
       stage = 'migration-registry';
       await tx.unsafe('INSERT INTO tidalis.migrations(version) VALUES($1)',[version]);

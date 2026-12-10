@@ -1,6 +1,6 @@
 # Tidalis Group — เว็บไซต์คณะบุคคลไทดาลิส
 
-เว็บภาษาไทยสำหรับโฮสต์บน Vercel หน้าโปรเจกต์ ข่าว และทีมงานเปิดได้ที่ `/projects`, `/news` และ `/members` ส่วนผู้เล่นเริ่มที่ `/account/signup` หรือ `/account/#login` ระบบสร้าง HTML แยกตามหน้าเมื่อรัน `npm run build` โดย Vercel ใช้โฟลเดอร์ `dist` ตาม `vercel.json`
+เว็บภาษาไทยสำหรับโฮสต์บน Vercel หน้าโปรเจกต์ ข่าว และทีมงานเปิดได้ที่ `/projects`, `/news` และ `/members` ส่วนผู้เล่นเริ่มที่ `/signup` หรือ `/login` ระบบสร้าง HTML แยกตามหน้าเมื่อรัน `npm run build` โดย Vercel ใช้โฟลเดอร์ `dist` ตาม `vercel.json`
 
 ใช้ Node.js 24 และ JavaScript และ Postgres.js สำหรับ Supabase รองรับบัญชี Google, Discord และอีเมล/รหัสผ่าน หน้าแรกเป็นเว็บแนะนำกลุ่ม ข่าวสาร และโปรเจกต์ ร้านอยู่ภายใน Tidalis RP ราคาฐานเป็นตัวอย่างสำหรับตรวจงาน
 
@@ -9,7 +9,7 @@
 - หน้าแรก `/` แนะนำคณะบุคคลไทดาลิส รวมโปรเจกต์ ข่าวสาร และข้อมูลเกี่ยวกับกลุ่ม
 - `/projects/tidalis-rp` แนะนำโลกโรลเพลย์ แสดงสถานะซีซัน และอธิบายวิธีสมัคร
 - `/register` สำหรับสมัครเข้าโปรเจกต์ และ `/market` สำหรับบริการผู้เล่น
-- บัญชีที่ยืนยันอีเมลตรงกับ `ADMIN_EMAIL` เข้า `/admin` ได้จากเมนู “หลังบ้าน” บนหน้าแรก
+- บัญชีแอดมินต้องยืนยันอีเมลใน Tidalis ก่อน ใน Supabase → Table Editor เลือก schema `tidalis` คัดลอก `users.id` ของบัญชี แล้วเพิ่มแถวใน `admin_users` ที่ช่อง `user_id` การลบแถวนั้นจะถอนสิทธิ์ในคำขอถัดไป
 - หน้า “ประกาศและทีมงาน” เผยแพร่ประกาศและรายชื่อทั้งสามกลุ่มได้ทันที การบันทึกพร้อมกันจะป้องกันการทับข้อมูลที่เพิ่งแก้ไข
 - หน้า “ภาพรวม” แสดงจำนวนใบสมัคร สลิป คำร้องคืนเงิน และคิวพิเศษสองที่ของซีซันปัจจุบัน
 - ข้อมูลจริงอยู่ในสคีมา `tidalis` บน Supabase ส่วน SQLite ใช้สำหรับพัฒนาในเครื่อง
@@ -35,7 +35,6 @@
 | APP_URL | Origin สำหรับการพัฒนาและ Preview ส่วน Vercel Production ใช้ https://www.tidalis.site |
 | DATABASE_URL | PostgreSQL URI จาก Supabase Transaction pooler เฉพาะเซิร์ฟเวอร์ |
 | SUPABASE_CA_CERT | ใบรับรอง CA ในรูปแบบ PEM สำหรับโครงการที่ต้องใช้ CA เพิ่มเติม |
-| ADMIN_EMAIL | อีเมลผู้ดูแลที่ยืนยันแล้ว |
 | GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET | Google OAuth Web Application |
 | DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET | Discord OAuth Application |
 | DISCORD_BOT_TOKEN, DISCORD_GUILD_ID | Token ของบอตและ ID เซิร์ฟเวอร์ Tidalis |

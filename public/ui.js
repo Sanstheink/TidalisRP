@@ -73,7 +73,7 @@ export const opt = (name, caption) => `<label class="check"><input name="${name}
 export const submit = t => `<button class="btn" type="submit">${t}</button>`;
 export const box = (title, body, cls = '') => `<section class="panel ${cls}"><h2>${title}</h2>${body}</section>`;
 export const form = (type, body, attrs = '') => `<form method="post" class="form" data-form="${type}" ${attrs}>${body}<div class="err" role="alert"></div></form>`;
-export const back = () => `<a class="crumb" href="/market">${I('back')} กลับหน้าร้าน</a>`;
+export const back = () => `<a class="crumb" href="/projects/tidalis-rp">${I('back')} กลับหน้าโปรเจกต์</a>`;
 export const price = (k, c) => k === 'partner' ? 'ขอใบเสนอราคา' : (k === 'pass' ? '' : 'เริ่ม ') + baht(c?.price || 0);
 export function brand() {
   return '<a class="identity" href="/" aria-label="Tidalis Group หน้าแรก"><img src="/assets/tidalis-tp.svg" alt=""><span>Tidalis Group</span></a>';
@@ -93,16 +93,14 @@ export function pageHeader(p, u) {
   const groupPage = ['/projects', '/news', '/members'].includes(p);
   const links = groupPage
     ? link('/projects', 'โปรเจกต์', p === '/projects') + link('/news', 'ข่าวจากทีม', p === '/news') + link('/members', 'คนของไทดาลิส', p === '/members')
-    : `${link('/projects/tidalis-rp', 'โปรเจกต์ RP', p.startsWith('/projects'))}${link('/market', 'บริการผู้เล่น', p === '/market' || p.startsWith('/service'))}${link('/register', 'สมัครเข้าโปรเจกต์', p === '/register')}${link('/orders', 'ออเดอร์ของฉัน', p === '/orders')}${u?.admin ? link('/admin', 'แอดมิน', p === '/admin') : ''}`;
-  return `<div class="wrap bar">${brand()}<nav class="nav" aria-label="เมนูหลัก">${links}</nav><div class="end">${u ? btn(I('user') + ' ' + esc(u.username || 'บัญชีของฉัน'), '/account/#profile', 'secondary') : btn(I('user') + ' เข้าสู่ระบบ', '/account/#login', 'secondary login-link')}<button class="btn secondary menu-btn" data-menu aria-label="เปิดเมนู" aria-expanded="false">${I('menu')}</button></div></div>`;
+    : `${link('/projects/tidalis-rp', 'โปรเจกต์ RP', p.startsWith('/projects'))}${u ? link('/market', 'บริการผู้เล่น', p === '/market' || p.startsWith('/service')) : ''}${link('/register', 'สมัครเข้าโปรเจกต์', p === '/register')}${u ? link('/orders', 'ออเดอร์ของฉัน', p === '/orders') : ''}${u?.admin ? link('/admin', 'แอดมิน', p === '/admin') : ''}`;
+  return `<div class="wrap bar">${brand()}<nav class="nav" aria-label="เมนูหลัก">${links}</nav><div class="end">${u ? btn(I('user') + ' ' + esc(u.username || 'บัญชีของฉัน'), '/profile', 'secondary') : btn(I('user') + ' เข้าสู่ระบบ', '/login', 'secondary login-link')}<button class="btn secondary menu-btn" data-menu aria-label="เปิดเมนู" aria-expanded="false">${I('menu')}</button></div></div>`;
 }
 export function shell(S) {
   document.querySelector('#top').innerHTML = pageHeader(location.pathname, S?.user);
-  document.querySelector('#bottom').innerHTML = groupFooter();
+  document.querySelector('#bottom').innerHTML = groupFooter(S?.user);
 }
-export function policy(kind) {
-  const privacy = kind === 'privacy',
-    title = privacy ? 'นโยบายความเป็นส่วนตัว' : 'ข้อกำหนดการให้บริการ';
-  const content = privacy ? [['ข้อมูลที่ใช้', 'ร้านใช้ชื่อบัญชี อีเมล ชื่อ Discord ชื่อ IC ชื่อที่ใช้เรียกนอกบท และอายุจริง เพื่อตรวจใบสมัคร ติดต่อผู้เล่น และจัดการสิทธิ์ประจำซีซัน เมื่อส่งใบสมัคร บอตส่งชื่อ IC ชื่อ Discord ซีซัน รหัสใบสมัคร และรายละเอียดตัวละครที่กรอกไปยังห้องแอดมินของโปรเจกต์'], ['ข้อมูลการชำระเงิน', 'ทีมงานที่ได้รับสิทธิ์ตรวจออเดอร์สามารถดูเลขอ้างอิง สลิป และข้อความคำร้องได้ ระบบเก็บประวัติการอนุมัติ การส่งมอบ และการรับข้อกำหนด'], ['การติดต่อ', 'ติดต่อทีมแอดมินใน Discord ของโปรเจกต์เพื่อขอดู แก้ไข หรือลบข้อมูลของตนเอง หรือสอบถามเรื่องการเก็บข้อมูล']] : [['การสมัครและค่าเข้า', 'ทีมงานคัดเลือกผู้เล่นก่อนเปิดชำระค่าเข้า สิทธิ์เข้าเล่นใช้ได้จนจบซีซันตามที่ทีมงานประกาศ ระยะเวลาขึ้นอยู่กับเนื้อเรื่อง เมื่อซีซันเริ่มแล้วจะปิดรับผู้เล่นใหม่'], ['ผู้เล่นอายุต่ำกว่า 20 ปี', 'ผู้เล่นอายุต่ำกว่า 20 ปีต้องได้รับอนุญาตจากผู้ปกครองก่อนสมัครและชำระเงิน การกดยอมรับคือการรับรองว่าได้อ่านและปฏิบัติตามเงื่อนไขนี้'], ['สกินและแอดออน', 'ราคานำเข้าสกินคิดจากราคาฐานและออปชันที่เลือก คิวแอดออนพิเศษรับสูงสุด 2 คนต่อซีซัน ทีมงานตรวจไฟล์และแจ้งราคาก่อนชำระ งานพาร์ทเนอร์คิดตามใบเสนอราคา'], ['การชำระ การส่งมอบ และการคืนเงิน', 'ชำระผ่าน QR ร้านค้าที่แสดงในออเดอร์ แอดมินตรวจเงินเข้าก่อนอนุมัติ บอตมอบยศ Discord ตามประเภทที่ชำระแล้ว ทีมงานมอบยศบทบาทเอง หากต้องการออกจากเซิร์ฟหรือขอคืนเงิน ให้เปิดคำร้องในออเดอร์เพื่อคุยกับทีมงาน ยอดคืนพิจารณาเป็นรายกรณีโดยคำนึงถึงงานที่ส่งมอบและสิทธิของผู้บริโภค']];
-  return `<div class="page wrap narrow policy">${back()}<h1 class="page-title">${title}</h1><div class="panel">${content.map(([h, p]) => `<h2>${h}</h2><p>${p}</p>`).join('')}</div></div>`;
+export function policy(kind, document) {
+  const title = kind === 'privacy' ? 'นโยบายความเป็นส่วนตัว' : 'ข้อกำหนดการให้บริการ';
+  return `<div class="page wrap narrow policy"><a class="crumb" href="/">กลับหน้าแรก</a><h1 class="page-title">${title}</h1><article class="panel policy-body">${document ? esc(document.body) : 'กำลังโหลดเอกสาร…'}</article></div>`;
 }

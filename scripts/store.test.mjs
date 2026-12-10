@@ -152,8 +152,7 @@ let uid, pass, skin, app, caseid;
 test('Realm Market application and commerce lifecycle', async t => {
   await t.test('public catalog and server-side consent', async () => {
     const s = await ok('state');
-    assert.equal(s.catalog.length, 4);
-    assert.equal(s.used, 0);
+    for (const key of ['catalog','options','used','methods']) assert.equal(s[key], undefined);
     assert.equal((await call('signup', {
       ...signup('p'),
       accepted: false
@@ -187,6 +186,8 @@ test('Realm Market application and commerce lifecycle', async t => {
   });
   await t.test('only verified staff may approve; acceptance queues result email', async () => {
     await ok('signup', signup('staff'), staff);
+    const {user} = await ok('state', undefined, staff);
+    await sql('INSERT INTO admin_users(user_id) VALUES(?)', [user.id]);
     assert.equal((await call('admin', {}, staff)).status, 403);
     await ok('verify', {
       token: latest('staff@example.test', 'verify')
@@ -266,6 +267,23 @@ test('Realm Market application and commerce lifecycle', async t => {
     }, staff)).status, 409);
     assert.equal((await rows("SELECT id FROM outbox WHERE type='payment-role'")).length, 1);
     assert.equal((await ok('state', undefined, player)).hasPass, true);
+  });
+  await t.test('policy publishing is restricted and detects simultaneous edits', async () => {
+    const narrow = await ok('admin', {tab:'policies'}, staff);
+    assert.equal(narrow.policies.length, 2);
+    assert.deepEqual(narrow.applications, []);
+    assert.equal(narrow.workload, null);
+    const document = (await ok('policies')).documents.find(doc => doc.id === 'terms');
+    const edit = {...document, body:'เงื่อนไขที่แอดมินเผยแพร่'};
+    assert.equal((await call('policy-save',edit)).status,401);
+    assert.equal((await call('policy-save',edit,player)).status,403);
+    await ok('policy-save',edit,staff);
+    assert.equal((await call('policy-save',edit,staff)).status,409);
+    assert.equal((await ok('policies')).documents.find(doc => doc.id === 'terms').body, edit.body);
+    const uid = (await ok('session',undefined,staff)).user.id;
+    await sql('DELETE FROM admin_users WHERE user_id=?',[uid]);
+    assert.equal((await call('admin',{},staff)).status,403);
+    await sql('INSERT INTO admin_users(user_id) VALUES(?)',[uid]);
   });
   await t.test('production OAuth uses the www origin for both providers and modes', async t => {
     const previous = process.env.VERCEL_ENV;
@@ -402,7 +420,7 @@ test('Realm Market application and commerce lifecycle', async t => {
       note: '24h'
     }, staff)));
     assert.deepEqual(results.map(r => r.status).sort(), [200, 200, 409]);
-    assert.equal((await ok('state')).used, 2);
+    assert.equal((await ok('state', undefined, player)).used, 2);
     assert.deepEqual((await ok('admin',{},staff)).slots.map(s => s.slot),[1,2]);
     const held = await rows("SELECT id,uid FROM orders WHERE slot IS NOT NULL ORDER BY slot");
     const mine = held.find(o => o.uid === uid);
@@ -421,9 +439,9 @@ test('Realm Market application and commerce lifecycle', async t => {
       id: mine.id,
       decision: 'deliver'
     }, staff);
-    assert.equal((await ok('state')).used, 2);
+    assert.equal((await ok('state', undefined, player)).used, 2);
     await sql("UPDATE orders SET expires=1 WHERE status='awaiting'");
-    assert.equal((await ok('state')).used, 1);
+    assert.equal((await ok('state', undefined, player)).used, 1);
   });
   await t.test('partner quote, new season, no mid-season admission', async () => {
     const q = await ok('order', order('partner', {

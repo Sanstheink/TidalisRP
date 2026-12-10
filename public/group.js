@@ -6,14 +6,15 @@ document.querySelector('#group-footer').innerHTML = groupFooter();
 setupLanding();
 
 async function showSeason() {
-  const response = await fetch('/api/store?action=state', {cache:'no-store'});
+  const response = await fetch('/api/store?action=state&view=group', {cache:'no-store'});
   if (!response.ok) return;
   const data = await response.json();
   renderCommunity(data.community || []);
   document.querySelector('#staff-entry').hidden = !data.user?.admin;
   if (data.user) {
+    document.querySelector('#group-footer').innerHTML = groupFooter(data.user);
     const account = document.querySelector('#group-account');
-    account.href = '/account/#profile';
+    account.href = '/profile';
     document.querySelector('#group-signup').hidden = true;
     account.querySelector('span').textContent = 'บัญชีของฉัน';
   }

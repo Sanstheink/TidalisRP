@@ -43,5 +43,12 @@
   ],
   "buildCommand": "npm run build",
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/account/signup",
+      "destination": "/signup",
+      "permanent": false
+    }
+  ]
 }

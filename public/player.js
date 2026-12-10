@@ -1,18 +1,29 @@
 import { items, I, esc, btn, baht, label, input, txt, form, submit, box, back, policyLinks, statuses, price } from './ui.js';
 const authPage = (title, body) => `<div class="page wrap narrow">${back()}<div class="panel form"><div class="auth-head"><h1>${title}</h1></div>${body}</div></div>`;
 const consent = `<label class="check"><input id="accepted" name="accepted" type="checkbox" required><span>ฉันได้อ่านและยอมรับ${policyLinks} หากอายุต่ำกว่า 20 ปี ฉันได้รับอนุญาตจากผู้ปกครองแล้ว</span></label>`;
-const socials = mode => `<div class="socials"><button class="btn secondary" type="button" data-oauth="google" data-mode="${mode}"><span class="badge-icon">G</span> Google</button><button class="btn secondary" type="button" data-oauth="discord" data-mode="${mode}">${I('disc')} Discord</button></div>`;
+const socials = mode => {
+  const label = mode === 'signup' ? 'สมัครด้วย' : 'เข้าสู่ระบบด้วย';
+  return `<div class="socials"><button class="btn secondary" type="button" data-oauth="google" data-mode="${mode}"><span aria-hidden="true" class="google-letter">G</span> ${label} Google</button><button class="btn secondary" type="button" data-oauth="discord" data-mode="${mode}">${I('disc')} ${label} Discord</button></div>`;
+};
 export function accountPage(S, hash) {
   const mode = hash.split('=')[0] || 'login',
     u = S.user;
   if (mode === 'verify') return authPage('ยืนยันอีเมลของคุณ', form('verify', submit('ยืนยันอีเมล'), `data-token="${esc(hash.slice(7))}"`));
   if (mode === 'reset') return authPage('ตั้งรหัสผ่านใหม่', form('reset', input('รหัสผ่านใหม่ (อย่างน้อย 10 ตัวอักษร)', 'password', 'password', '', 'required minlength="10" maxlength="128" autocomplete="new-password"') + input('ยืนยันรหัสผ่าน', 'confirm', 'password') + submit('บันทึกรหัสผ่าน'), `data-token="${esc(hash.slice(6))}"`));
-  if (mode === 'forgot') return authPage('ลืมรหัสผ่าน', form('forgot', input('อีเมลที่ลงทะเบียน', 'email', 'email') + submit('ส่งลิงก์ตั้งรหัสผ่าน')) + btn('กลับไปเข้าสู่ระบบ', '/account/#login', 'subtle'));
+  if (mode === 'forgot') return authPage('ลืมรหัสผ่าน', form('forgot', input('อีเมลที่ลงทะเบียน', 'email', 'email') + submit('ส่งลิงก์ตั้งรหัสผ่าน')) + btn('กลับไปเข้าสู่ระบบ', '/login', 'subtle'));
   if (mode === 'profile' && u) return authPage('บัญชีของฉัน', profileForm(u) + `<div class="actions"><button class="btn secondary" data-logout>ออกจากระบบ</button>${u.admin ? btn('หลังบ้านแอดมิน', '/admin') : ''}</div>`);
   if (u) return authPage('เข้าสู่ระบบแล้ว', btn('ไปที่ใบสมัคร', '/register') + btn('ออเดอร์ของฉัน', '/orders', 'secondary'));
   const signup = mode === 'signup' || mode === 'singup';
-  const fields = signup ? input('ชื่อผู้ใช้', 'username', 'text', '', 'required maxlength="40" minlength="2" autocomplete="nickname"') + input('อีเมล', 'email', 'email', '', 'required autocomplete="email"') + input('ชื่อ Discord', 'discord', 'text', '', 'required maxlength="60"') + `<div class="grid2">${input('รหัสผ่าน (10 ตัวขึ้นไป)', 'password', 'password', '', 'required minlength="10" maxlength="128" autocomplete="new-password"')}${input('ยืนยันรหัสผ่าน', 'confirm', 'password', '', 'required autocomplete="new-password"')}</div>` : input('ชื่อผู้ใช้ (อีเมล)', 'email', 'email', '', 'required autocomplete="username"') + input('รหัสผ่าน', 'password', 'password', '', 'required autocomplete="current-password"') + '<a href="/account/#forgot" class="textlink compact">ลืมรหัสผ่าน</a>';
-  return authPage(signup ? 'สมัครบัญชีผู้เล่น' : 'เข้าสู่ระบบ', form(signup ? 'signup' : 'login', (signup ? consent : '') + socials(signup ? 'signup' : 'login') + '<div class="or">หรือใช้อีเมล</div>' + fields + submit(signup ? 'สร้างบัญชี' : 'เข้าสู่ระบบ')) + `<p class="compact auth-hint">${signup ? 'มีบัญชีอยู่แล้ว? <a class="textlink" href="/account/#login">เข้าสู่ระบบ</a>' : 'ยังไม่มีบัญชี? <a class="textlink" href="/account/signup">สมัครบัญชี</a>'}</p>`);
+  const fields = signup ? input('ชื่อผู้ใช้', 'username', 'text', '', 'required maxlength="40" minlength="2" autocomplete="nickname"') + input('อีเมล', 'email', 'email', '', 'required autocomplete="email"') + input('ชื่อ Discord', 'discord', 'text', '', 'required maxlength="60"') + `<div class="grid2">${input('รหัสผ่าน (10 ตัวขึ้นไป)', 'password', 'password', '', 'required minlength="10" maxlength="128" autocomplete="new-password"')}${input('ยืนยันรหัสผ่าน', 'confirm', 'password', '', 'required autocomplete="new-password"')}</div>` : input('ชื่อผู้ใช้ (อีเมล)', 'email', 'email', '', 'required autocomplete="username"') + input('รหัสผ่าน', 'password', 'password', '', 'required autocomplete="current-password"') + '<a href="/forgot-password" class="textlink compact">ลืมรหัสผ่าน</a>';
+  const title = signup ? 'สร้างบัญชีผู้เล่น' : 'เข้าสู่ระบบ';
+  const picture = signup ? 'city-pier' : 'city-bridge';
+  const loginForm = form(signup ? 'signup' : 'login',
+    (signup ? consent : '') + socials(signup ? 'signup' : 'login') + '<div class="or">หรือใช้อีเมล</div>' +
+    fields + submit(signup ? 'สร้างบัญชี' : 'เข้าสู่ระบบ'));
+  return `<div class="account-layout"><aside class="account-scene" aria-hidden="true"><img src="/assets/${picture}.webp" alt=""><span>Tidalis<br><em>Roleplay</em></span></aside>
+    <section class="account-pane"><div class="account-switch"><a href="/login" ${signup ? '' : 'aria-current="page"'}>เข้าสู่ระบบ</a><a href="/signup" ${signup ? 'aria-current="page"' : ''}>สมัครบัญชี</a></div>
+    <h1>${title}</h1><p class="account-note">${signup ? 'สมัครบัญชีแล้วกรอกข้อมูลตัวละครเพื่อเข้าร่วมโปรเจกต์' : 'เข้าสู่บัญชีเพื่อติดตามใบสมัครและจัดการออเดอร์ของคุณ'}</p>${loginForm}</section></div>`;
+
 }
 function profileForm(u) {
   return form('profile', input('ชื่อผู้ใช้', 'username', 'text', u.username, 'required minlength="2" maxlength="40"') + (u.email ? `<p class="compact muted">อีเมล · ${esc(u.email)} ${u.verified ? '(ยืนยันแล้ว)' : ''}</p>` : input('อีเมลสำหรับรับผลการสมัคร', 'email', 'email')) + (u.linked ? `<p class="compact">เชื่อม Discord แล้ว · ${esc(u.discord_name)}</p>` : input('ชื่อ Discord', 'discord', 'text', u.discord_name)) + `<div class="grid2">${input('ชื่อตัวละคร (IC)', 'ic', 'text', u.ic)}${input('ชื่อที่ใช้เรียกนอกบท (OC)', 'oc', 'text', u.oc)}</div>` + input('อายุจริงของผู้เล่น (ปีบริบูรณ์)', 'age', 'number', u.age, 'required min="1" max="120"') + submit('บันทึกข้อมูล'));
@@ -22,8 +33,8 @@ export function register(S) {
     a = S.application,
     s = S.season;
   let b = '';
-  if (!u) b = `<p>เข้าสู่ระบบหรือสร้างบัญชีเพื่อส่งใบสมัครเข้าเล่น RP</p><div class="actions">${btn('สมัครบัญชี', '/account/signup')}${btn('เข้าสู่ระบบ', '/account/#login', 'secondary')}</div>`;else if (!u.ic || !u.oc || !u.age || !u.username || !u.discord_name) b = profileForm(u);else {
-    b = `<div class="item"><div class="row"><b>${esc(u.ic)}</b>${btn('แก้ไขโปรไฟล์', '/account/#profile', 'small secondary')}</div><p class="compact muted">OC · ${esc(u.oc)}　|　อายุ ${esc(u.age)} ปี　|　Discord · ${esc(u.discord_name)}</p></div>`;
+  if (!u) b = `<p>เข้าสู่ระบบหรือสร้างบัญชีเพื่อส่งใบสมัครเข้าเล่น RP</p><div class="actions">${btn('สมัครบัญชี', '/signup')}${btn('เข้าสู่ระบบ', '/login', 'secondary')}</div>`;else if (!u.ic || !u.oc || !u.age || !u.username || !u.discord_name) b = profileForm(u);else {
+    b = `<div class="item"><div class="row"><b>${esc(u.ic)}</b>${btn('แก้ไขโปรไฟล์', '/profile', 'small secondary')}</div><p class="compact muted">OC · ${esc(u.oc)}　|　อายุ ${esc(u.age)} ปี　|　Discord · ${esc(u.discord_name)}</p></div>`;
     if (!u.verified) b += `<div class="alert">กรุณากดยืนยันอีเมลที่ ${esc(u.email)} เพื่อส่งใบสมัคร</div><button class="btn secondary" data-resend>ส่งอีเมลยืนยันอีกครั้ง</button>`;
     if (a) b += `<div class="item">${statuses(a.status)}<p>${esc(a.note)}</p></div>`;
     if (S.hasPass) b += btn('ดูบริการสกินและแอดออน', '/market#catalog');else if (a?.status === 'approved' && s.status === 'open') b += btn('ไปชำระค่าเข้าเล่น', '/service/pass');else if (!a && u.verified && s.status === 'open') b += form('apply', '<label>รายละเอียดตัวละครในเกม (ถ้ามี)<textarea name="character_details" maxlength="1000" placeholder="ประวัติ อาชีพ หรือบทบาทที่อยากเล่น"></textarea></label><p class="compact muted">บอตจะส่งชื่อ IC ชื่อ Discord และรายละเอียดตัวละครให้แอดมินพิจารณาในห้องส่วนตัว</p>' + submit('ส่งใบสมัครเข้าโปรเจกต์'));
@@ -36,7 +47,7 @@ export function service(S, k) {
     c = S.catalog.find(p => p.id === k);
   if (!x || !c) return authPage('ไม่พบบริการ', back());
   let controls = '';
-  if (!S.user) controls = btn('เข้าสู่ระบบเพื่อใช้บริการ', '/account/#login') + btn('สมัครบัญชี', '/account/signup', 'subtle');else if (k === 'pass' && (S.hasPass || !['approved'].includes(S.application?.status) || S.season.status !== 'open')) controls = S.hasPass ? btn('ดูออเดอร์ค่าเข้า', '/orders') : btn('ตรวจสถานะใบสมัคร', '/register');else if (k !== 'pass' && !S.hasPass) controls = `<div class="alert">บริการนี้สำหรับสมาชิกที่ชำระค่าเข้าซีซันแล้ว</div>${btn('ไปที่ใบสมัคร', '/register')}`;else if (!['open', 'playing'].includes(S.season.status)) controls = '<div class="alert">ปิดรับออเดอร์ซีซันนี้แล้ว</div>';else if (k === 'special' && S.used >= 2) controls = '<div class="alert">คิวพิเศษครบ 2 คนแล้วในซีซันนี้</div>';
+  if (!S.user) controls = btn('เข้าสู่ระบบเพื่อใช้บริการ', '/login') + btn('สมัครบัญชี', '/signup', 'subtle');else if (k === 'pass' && (S.hasPass || !['approved'].includes(S.application?.status) || S.season.status !== 'open')) controls = S.hasPass ? btn('ดูออเดอร์ค่าเข้า', '/orders') : btn('ตรวจสถานะใบสมัคร', '/register');else if (k !== 'pass' && !S.hasPass) controls = `<div class="alert">บริการนี้สำหรับสมาชิกที่ชำระค่าเข้าซีซันแล้ว</div>${btn('ไปที่ใบสมัคร', '/register')}`;else if (!['open', 'playing'].includes(S.season.status)) controls = '<div class="alert">ปิดรับออเดอร์ซีซันนี้แล้ว</div>';else if (k === 'special' && S.used >= 2) controls = '<div class="alert">คิวพิเศษครบ 2 คนแล้วในซีซันนี้</div>';
   const opts = k === 'skin' ? S.options.map(o => `<label class="check item"><input name="option" type="checkbox" value="${esc(o.id)}" data-price="${o.price}"><span>${esc(o.label)}　+${baht(o.price)}</span></label>`).join('') : '';
   const quote = ['special', 'partner'].includes(k);
   const total = `<div class="row pricebox"><span>${quote ? 'ราคาประเมิน' : 'ยอดรวม'}</span><span class="total" data-total data-base="${c.price}">${quote ? price(k, c) : baht(c.price)}</span></div>`;
@@ -52,7 +63,7 @@ export function chat(c, msgs, admin = false) {
   return `<div class="item"><div class="row"><b>คำร้องขอคืนเงิน</b>${statuses(c.status === 'open' ? 'กำลังพูดคุย' : 'สรุปผลแล้ว')}</div><p>${esc(c.first_message)}</p>${msgs.filter(m => m.case_id === c.id).slice().sort((a, b) => a.id - b.id).map(m => `<div class="message"><b>${m.author === 'admin' ? 'แอดมิน' : 'ผู้เล่น'}</b> · ${esc(m.message)}</div>`).join('')}${c.status === 'open' ? form('reply', txt('ข้อความถึง' + (admin ? 'ผู้เล่น' : 'ทีมงาน'), 'message') + submit('ส่งข้อความ'), `data-id="${c.id}"`) : `<p>ยอดที่ตกลง ${baht(c.amount)} · ${esc(c.resolution)}</p>`}</div>`;
 }
 export function orderPage(S, D) {
-  if (!S.user) return authPage('ออเดอร์ของฉัน', btn('เข้าสู่ระบบเพื่อดูออเดอร์', '/account/#login'));
+  if (!S.user) return authPage('ออเดอร์ของฉัน', btn('เข้าสู่ระบบเพื่อดูออเดอร์', '/login'));
   const orders = D.orders.map(o => {
     const c = D.refunds.find(r => r.order_id === o.id);
     const opts = JSON.parse(o.selection);

@@ -1,8 +1,7 @@
-import { directoryPage, publicPage } from './pages.js';
+import { directoryPage, publicPage, accountModes, memberPage } from './pages.js';
 import { esc, baht, home, catalog, shell, policy, btn } from './ui.js';
 import { accountPage, register, service, orderPage } from './player.js';
 import { projectPage } from './project.js';
-import { admin } from './admin.js';
 const main = document.querySelector('#main'),
   dialog = document.querySelector('#viewer');
 let S,
@@ -14,8 +13,8 @@ function toast(t) {
   clearTimeout(timer);
   timer = setTimeout(() => node.textContent = '', 5000);
 }
-async function api(action, data) {
-  const resp = await fetch('/api/store?action=' + encodeURIComponent(action), data === undefined ? {
+async function api(action, data, view = '') {
+  const resp = await fetch('/api/store?action=' + encodeURIComponent(action) + (view ? '&view=' + encodeURIComponent(view) : ''), data === undefined ? {
     cache: 'no-store'
   } : {
     method: 'POST',
@@ -29,30 +28,48 @@ async function api(action, data) {
   return obj;
 }
 function go(url) {
-  if(new URL(url, location.origin).pathname === '/') {location.assign(url);return;}
-  history.pushState({}, '', url);
+  const target = new URL(url, location.origin);
+  if (target.pathname !== location.pathname) {
+    location.assign(target.href);
+    return;
+  }
+  history.pushState({}, '', target.href);
   render(true);
 }
 async function render(top = false) {
-  const current = ++epoch,
-    path = location.pathname.replace(/\/$/, ''),
-    hash = location.hash.slice(1) || (path === '/account/signup' ? 'signup' : '');
+  const current = ++epoch;
+  let path = location.pathname.replace(/\/$/, '');
+  let hash = location.hash.slice(1);
+  if (path === '/account' || path === '/account/signup') {
+    const old = {login:'/login',signin:'/login',singin:'/login',signup:'/signup',singup:'/signup',profile:'/profile',forgot:'/forgot-password'};
+    const target = path === '/account/signup' ? '/signup' : (Object.hasOwn(old, hash) ? old[hash] : (!hash ? '/login' : ''));
+    if (target) {history.replaceState({}, '', target); path = target; hash = '';}
+  }
+  hash ||= accountModes[path] || '';
+  const isAccount = Boolean(accountModes[path]) || path === '/account';
   try {
-    const state = await api('state');
+    const groupView = ['/projects', '/news', '/members', '/projects/tidalis-rp'].includes(path);
+    const action = isAccount ? 'session' : path.startsWith('/policy/') ? 'policies' : 'state';
+    const state = await api(action, undefined, groupView ? 'group' : '');
     if (current !== epoch) return;
     S = state;
+    if (memberPage(path) && !S.user) {
+      history.replaceState({}, '', '/login');
+      path = '/login';
+      hash = 'login';
+    }
     shell(S);
     let html;
     if (['/projects', '/news', '/members'].includes(path)) html = directoryPage(path, S);
     else if (path === '/projects/tidalis-rp') html = projectPage(S);
-    else if (path === '/market') html = home(S);else if (path.startsWith('/account')) {
+    else if (path === '/market') html = home(S);else if (accountModes[path] || path === '/account') {
       html = accountPage(S, hash);
       if (hash.startsWith('error=')) toast(decodeURIComponent(hash.slice(6)));
-    } else if (path === '/register') html = register(S);else if (path.startsWith('/policy/')) html = policy(path.endsWith('privacy') ? 'privacy' : 'terms');else if (path.startsWith('/service/')) html = service(S, path.split('/')[2]);else if (path === '/orders') html = orderPage(S, S.user ? await api('orders', {}) : null);else if (path === '/admin') html = admin(S, S.user?.admin ? await api('admin', {}) : null, hash);else html = '<div class="wrap page">ไม่พบหน้าเว็บ ' + btn('กลับหน้าร้าน', '/market') + '</div>';
+    } else if (path === '/register') html = register(S);else if (path.startsWith('/policy/')) html = policy(path.split('/')[2], S.documents.find(doc => doc.id === path.split('/')[2]));else if (path.startsWith('/service/')) html = service(S, path.split('/')[2]);else if (path === '/orders') html = orderPage(S, S.user ? await api('orders', {}) : null);else if (path === '/admin') html = (await import('./admin.js')).admin(S, S.user?.admin ? await api('admin', {tab:hash || 'overview'}) : null, hash);else html = '<div class="wrap page">ไม่พบหน้าเว็บ ' + btn('กลับหน้าร้าน', '/market') + '</div>';
     if (current !== epoch) return;
     // Keep an already displayed sign-in form intact while the session check completes.
     const authForm = main.querySelector('[data-form="login"], [data-form="signup"]');
-    const keepForm = path.startsWith('/account') && !S.user && authForm &&
+    const keepForm = Boolean(accountModes[path] || path === '/account') && !S.user && authForm &&
       (hash === 'signup' || hash === 'singup' ? authForm.dataset.form === 'signup' : (!hash || hash === 'login') && authForm.dataset.form === 'login');
     if (!keepForm) main.innerHTML = html;
     document.title = path === '/market' ? 'บริการผู้เล่น · Tidalis RP' : (main.querySelector('h1')?.textContent || 'หน้าร้าน') + ' · Tidalis Group';
@@ -115,9 +132,9 @@ document.addEventListener('submit', async e => {
     }
     if (['reset', 'verify'].includes(action)) b.token = f.dataset.token;
     const result = await api(action, b);
-    if (action === 'community-save') {
+    if (action === 'community-save' || action === 'policy-save') {
       f.elements.revision.value = result.revision;
-      toast('บันทึกขึ้นหน้าแรกแล้ว');
+      toast(action === 'policy-save' ? 'เผยแพร่เอกสารแล้ว' : 'บันทึกขึ้นหน้าแรกแล้ว');
       return;
     }
     if (action === 'forgot') {
@@ -130,7 +147,7 @@ document.addEventListener('submit', async e => {
     }
     if (action === 'reset') {
       toast('ตั้งรหัสผ่านแล้ว');
-      return go('/account/#login');
+      return go('/login');
     }
     if (action === 'order') {
       toast('รับรายการแล้ว');

@@ -34,7 +34,7 @@ export const publicUser = u => u ? {
   terms: u.terms === termsVersion,
   admin: isAdmin(u)
 } : null;
-export const isAdmin = u => !!(u?.email && u.verified && u.email.toLowerCase() === process.env.ADMIN_EMAIL?.trim().toLowerCase());
+export const isAdmin = u => !!(u?.verified && u.staff_access);
 export const base = () => {
   // The public production origin must match both the browser and the registered OAuth redirects.
   if (process.env.VERCEL_ENV === 'production') return 'https://www.tidalis.site';
@@ -56,7 +56,7 @@ async function session(res, uid) {
 export async function account(req) {
   const key = cookie(req, 'realm_session');
   if (!key) return null;
-  return one('SELECT users.* FROM users JOIN sessions ON sessions.uid=users.id WHERE token=? AND expires>?', [hash(key), now()]);
+  return one('SELECT users.*, EXISTS(SELECT 1 FROM admin_users WHERE user_id=users.id) AS staff_access FROM users JOIN sessions ON sessions.uid=users.id WHERE token=? AND expires>?', [hash(key), now()]);
 }
 async function passwordHash(p) {
   if (typeof p !== 'string' || p.length < 10 || p.length > 128) fail('ใช้รหัสผ่าน 10–128 ตัวอักษร');

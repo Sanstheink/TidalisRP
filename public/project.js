@@ -10,7 +10,7 @@ export function projectPage(state) {
       <div class="hero-copy"><div class="eyebrow">TIDALIS GROUP · MINECRAFT ROLEPLAY</div>
         <h1>Tidalis <span>RP</span></h1>
         <p>รับบทเป็นตัวละครของคุณเอง และร่วมสร้างเรื่องราวกับผู้เล่นคนอื่น ตลอดซีซันของไทดาลิส</p>
-        <div class="actions">${btn(action, '/register')}${btn('บริการสำหรับผู้เล่น','/market','secondary')}</div>
+        <div class="actions">${btn(action, '/register')}${state.user ? btn('บริการสำหรับผู้เล่น','/market','secondary') : ''}</div>
       </div>
     </section>
     <div class="layout">
@@ -24,6 +24,6 @@ export function projectPage(state) {
         <a href="/policy/terms" class="textlink">อ่านข้อกำหนดก่อนสมัคร</a>
       </section>
     </div>
-    <section class="panel project-services"><div><h2>บริการสำหรับสมาชิก</h2><p>นำเข้าสกิน เลือกออปชัน จองคิวแอดออนพิเศษ หรือส่งบรีฟให้ร้านพาร์ทเนอร์</p></div>${btn('ไปที่ร้านของโปรเจกต์','/market','secondary')}</section>
+    ${state.user ? `<section class="panel project-services"><div><h2>บริการสำหรับสมาชิก</h2><p>นำเข้าสกิน เลือกออปชัน จองคิวแอดออนพิเศษ หรือส่งบรีฟให้ร้านพาร์ทเนอร์</p></div>${btn('ไปที่ร้านของโปรเจกต์','/market','secondary')}</section>` : ''}
   </div>`;
 }

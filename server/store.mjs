@@ -44,7 +44,11 @@ async function context(uid) {
   };
 }
 export async function apiStore(action, b, u) {
+  if (action === 'policies') return {documents: await rows('SELECT id,body,revision FROM policy_documents ORDER BY id'), user:publicUser(u)};
   if (action === 'state') {
+    if (!u || b.view === 'group') {
+      return {user:publicUser(u),season:await active(),community:await rows('SELECT key,title,body,revision FROM community_content ORDER BY key')};
+    }
     await expire();
     const ctx = await context(u?.id);
     return {
@@ -156,6 +160,14 @@ export async function apiStore(action, b, u) {
     };
   }
   requireAdmin(u);
+  if (action === 'policy-save') {
+    if (!['terms', 'privacy'].includes(b.id)) fail('ไม่พบเอกสาร', 404);
+    const body = field(b.body, 1, 50000);
+    const revision = Number(b.revision);
+    if (!Number.isSafeInteger(revision) || revision < 1) fail('รุ่นของเอกสารไม่ถูกต้อง');
+    await changed('UPDATE policy_documents SET body=?,revision=revision+1 WHERE id=? AND revision=?', [body,b.id,revision]);
+    return {ok:true, revision:revision+1};
+  }
   if (action === 'community-save') {
     const key = b.id;
     if (!['notice', 'founders', 'staff', 'admins'].includes(key)) fail('เลือกเนื้อหาไม่ถูกต้อง');
@@ -181,20 +193,24 @@ export async function apiStore(action, b, u) {
     return {ok: true, revision: revision + 1};
   }
   if (action === 'admin') {
-    await expire();
+    const knownTabs = ['overview','season','catalog','policies','applications','orders','refunds','site','jobs'];
+    const tab = knownTabs.includes(b.tab) ? b.tab : 'overview';
+    const wants = (...tabs) => !b.tab || tabs.includes(tab);
+    if (wants('overview','orders','season')) await expire();
     return {
       season: await active(),
-      workload: await one(`SELECT
+      policies: wants('policies') ? await rows('SELECT id,body,revision FROM policy_documents ORDER BY id') : [],
+      workload: wants('overview') ? await one(`SELECT
         (SELECT count(*) FROM applications WHERE status='pending' AND season=(SELECT max(id) FROM seasons)) AS applications,
         (SELECT count(*) FROM orders WHERE status='review') AS payments,
-        (SELECT count(*) FROM refunds WHERE status='open') AS refunds`),
-      slots: await rows('SELECT o.slot,o.id,o.status,u.username FROM orders o JOIN users u ON u.id=o.uid WHERE o.season=(SELECT max(id) FROM seasons) AND o.slot IS NOT NULL ORDER BY o.slot'),
-      applications: await rows("SELECT a.*,u.email,u.discord_name FROM applications a JOIN users u ON u.id=a.uid ORDER BY (a.status='pending') DESC,a.rowid DESC LIMIT 200"),
-      orders: await rows('SELECT ' + orderCols + ', (SELECT username FROM users WHERE users.id=orders.uid) AS username FROM orders ORDER BY (status=\'review\') DESC, rowid DESC LIMIT 200'),
-      refunds: await rows('SELECT * FROM refunds ORDER BY rowid DESC LIMIT 200'),
-      messages: await rows('SELECT * FROM messages ORDER BY id DESC LIMIT 500'),
-      options: await rows('SELECT * FROM options'),
-      pending: await rows("SELECT id,type,status FROM outbox WHERE status<>'done' LIMIT 100")
+        (SELECT count(*) FROM refunds WHERE status='open') AS refunds`) : null,
+      slots: wants('overview','season') ? await rows('SELECT o.slot,o.id,o.status,u.username FROM orders o JOIN users u ON u.id=o.uid WHERE o.season=(SELECT max(id) FROM seasons) AND o.slot IS NOT NULL ORDER BY o.slot') : [],
+      applications: wants('applications') ? await rows("SELECT a.*,u.email,u.discord_name FROM applications a JOIN users u ON u.id=a.uid ORDER BY (a.status='pending') DESC,a.rowid DESC LIMIT 200") : [],
+      orders: wants('orders') ? await rows('SELECT ' + orderCols + ', (SELECT username FROM users WHERE users.id=orders.uid) AS username FROM orders ORDER BY (status=\'review\') DESC, rowid DESC LIMIT 200') : [],
+      refunds: wants('refunds') ? await rows('SELECT * FROM refunds ORDER BY rowid DESC LIMIT 200') : [],
+      messages: wants('refunds') ? await rows('SELECT * FROM messages ORDER BY id DESC LIMIT 500') : [],
+      options: wants('catalog') ? await rows('SELECT * FROM options') : [],
+      pending: wants('jobs') ? await rows("SELECT id,type,status FROM outbox WHERE status<>'done' LIMIT 100") : []
     };
   }
   if (action === 'slip') {

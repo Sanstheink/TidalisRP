@@ -16,6 +16,7 @@ const root = resolve('dist'),
 const server = http.createServer(async (req, res) => {
   try {
     const p = new URL(req.url, 'http://local').pathname;
+    if (p.replace(/\/$/, '') === '/account/signup') { res.writeHead(307, {Location:'/signup'}); return res.end(); }
     if (p === '/api/store') return handler(req, res);
     const path = decodeURIComponent(p).replace(/\/$/, '');
     const name = !path ? '/index.html' : extname(path) ? path : path + '.html';

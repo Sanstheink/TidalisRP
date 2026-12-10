@@ -38,6 +38,7 @@ export async function init() {
   sqlite.exec('BEGIN IMMEDIATE');
   try {
     if (!sqlite.prepare("SELECT 1 FROM pragma_table_info('applications') WHERE name='character_details'").get()) sqlite.exec(discordMigration);
+    sqlite.exec(readFileSync(new URL('../supabase/migrations/202612100001_policies.sql', import.meta.url), 'utf8').replaceAll('tidalis.policy_documents','policy_documents'));
     sqlite.exec('COMMIT');
   } catch (error) {
     sqlite.exec('ROLLBACK');
