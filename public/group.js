@@ -13,10 +13,11 @@ async function showSeason() {
   document.querySelector('#staff-entry').hidden = !data.user?.admin;
   if (data.user) {
     document.querySelector('#group-footer').innerHTML = groupFooter(data.user);
+  } else {
     const account = document.querySelector('#group-account');
-    account.href = '/profile';
-    document.querySelector('#group-signup').hidden = true;
-    account.querySelector('span').textContent = 'บัญชีของฉัน';
+    account.href = '/login';
+    account.querySelector('span').textContent = 'เข้าสู่ระบบ';
+    document.querySelector('#group-signup').hidden = false;
   }
   if (!data.season || data.preview) return;
   const texts = {

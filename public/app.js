@@ -1,6 +1,6 @@
-import { directoryPage, publicPage, accountModes, memberPage } from './pages.js';
+import { directoryPage, publicPage, accountModes, memberPage, waitsForSession, sessionScreen } from './pages.js';
 import { esc, baht, home, catalog, shell, policy, btn } from './ui.js';
-import { accountPage, register, service, orderPage } from './player.js';
+import { accountPage, staffLogin, register, service, orderPage } from './player.js';
 import { projectPage } from './project.js';
 const main = document.querySelector('#main'),
   dialog = document.querySelector('#viewer');
@@ -53,6 +53,14 @@ async function render(top = false) {
     const state = await api(action, undefined, groupView ? 'group' : '');
     if (current !== epoch) return;
     S = state;
+    if (path === '/admin' && !S.user?.admin) {
+      location.replace('/admin/login');
+      return;
+    }
+    if (path === '/admin/login' && S.user?.admin) {
+      location.replace('/admin');
+      return;
+    }
     if (memberPage(path) && !S.user) {
       history.replaceState({}, '', '/login');
       path = '/login';
@@ -63,7 +71,7 @@ async function render(top = false) {
     if (['/projects', '/news', '/members'].includes(path)) html = directoryPage(path, S);
     else if (path === '/projects/tidalis-rp') html = projectPage(S);
     else if (path === '/market') html = home(S);else if (accountModes[path] || path === '/account') {
-      html = accountPage(S, hash);
+      html = path === '/admin/login' ? staffLogin(S.user) : accountPage(S, hash);
       if (hash.startsWith('error=')) toast(decodeURIComponent(hash.slice(6)));
     } else if (path === '/register') html = register(S);else if (path.startsWith('/policy/')) html = policy(path.split('/')[2], S.documents.find(doc => doc.id === path.split('/')[2]));else if (path.startsWith('/service/')) html = service(S, path.split('/')[2]);else if (path === '/orders') html = orderPage(S, S.user ? await api('orders', {}) : null);else if (path === '/admin') html = (await import('./admin.js')).admin(S, S.user?.admin ? await api('admin', {tab:hash || 'overview'}) : null, hash);else html = '<div class="wrap page">ไม่พบหน้าเว็บ ' + btn('กลับหน้าร้าน', '/market') + '</div>';
     if (current !== epoch) return;
@@ -83,7 +91,7 @@ async function render(top = false) {
     if (current !== epoch) return;
     S = undefined;
     shell(S);
-    main.innerHTML = (publicPage(path, hash) || '') + '<div class="wrap page"><p class="alert">' + esc(e.message) + '</p><button class="btn secondary" data-reload>โหลดอีกครั้ง</button></div>';
+    main.innerHTML = waitsForSession(path) ? sessionScreen(e.message) : (publicPage(path, hash) || '') + '<div class="wrap page"><p class="alert">' + esc(e.message) + '</p><button class="btn secondary" data-reload>โหลดอีกครั้ง</button></div>';
   }
 }
 async function slipData(file) {
@@ -139,6 +147,12 @@ document.addEventListener('submit', async e => {
     }
     if (action === 'forgot') {
       f.innerHTML = '<p class="alert">หากมีบัญชีกับอีเมลนี้ ระบบจะส่งลิงก์ตั้งรหัสผ่านให้</p>';
+      return;
+    }
+    if (action === 'admin-login') return go('/admin');
+    if (action === 'profile' && location.pathname === '/profile') {
+      await render();
+      toast('บันทึกโปรไฟล์แล้ว');
       return;
     }
     if (['signup', 'login', 'profile', 'verify'].includes(action)) {

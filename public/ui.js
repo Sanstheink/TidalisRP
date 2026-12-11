@@ -88,13 +88,13 @@ export function catalog(S, filter = 'all') {
 export function home(S) {
   return `<div class="wrap"><section class="hero"><img class="scene" src="/assets/city-cafe.webp" alt="ร้านกาแฟริมถนนในเมือง Tidalis RP"><div class="hero-copy"><div class="eyebrow"><i class="rule"></i> MINECRAFT ROLEPLAY</div><h1>Tidalis <span>Market</span></h1><p>ร้านค้าสำหรับผู้เล่นโรลเพลย์ สมัครเข้าเล่นซีซัน<br>นำเข้าสกิน และจองแอดออนสำหรับตัวละครของคุณ</p><div class="actions">${btn(I('grid') + ' ดูบริการทั้งหมด', '/market#catalog')}${btn(I('ticket') + ' สมัครเข้าโปรเจกต์', '/register', 'secondary')}</div></div><div class="scene-status"><span class="dot ${S.season.status === 'open' ? '' : 'off'}"></span>${esc(S.season.name)} · ${label(S.season.status)}</div></section><section class="catalog" id="catalog"><div id="catalog-body">${catalog(S)}</div><div class="info-bar">${I('book')}<span><strong>ก่อนเข้าเล่น</strong> อ่านเงื่อนไขการสมัคร การชำระเงิน และการขอคืนเงินของโปรเจกต์</span><a href="/policy/terms">อ่านข้อกำหนด</a></div></section></div>`;
 }
-export function pageHeader(p, u) {
+export function pageHeader(p, u, pending = false) {
   const link = (href, name, on) => `<a class="${on ? 'active' : ''}" href="${href}">${name}</a>`;
   const groupPage = ['/projects', '/news', '/members'].includes(p);
   const links = groupPage
     ? link('/projects', 'โปรเจกต์', p === '/projects') + link('/news', 'ข่าวจากทีม', p === '/news') + link('/members', 'คนของไทดาลิส', p === '/members')
     : `${link('/projects/tidalis-rp', 'โปรเจกต์ RP', p.startsWith('/projects'))}${u ? link('/market', 'บริการผู้เล่น', p === '/market' || p.startsWith('/service')) : ''}${link('/register', 'สมัครเข้าโปรเจกต์', p === '/register')}${u ? link('/orders', 'ออเดอร์ของฉัน', p === '/orders') : ''}${u?.admin ? link('/admin', 'แอดมิน', p === '/admin') : ''}`;
-  return `<div class="wrap bar">${brand()}<nav class="nav" aria-label="เมนูหลัก">${links}</nav><div class="end">${u ? btn(I('user') + ' ' + esc(u.username || 'บัญชีของฉัน'), '/profile', 'secondary') : btn(I('user') + ' เข้าสู่ระบบ', '/login', 'secondary login-link')}<button class="btn secondary menu-btn" data-menu aria-label="เปิดเมนู" aria-expanded="false">${I('menu')}</button></div></div>`;
+  return `<div class="wrap bar">${brand()}<nav class="nav" aria-label="เมนูหลัก">${links}</nav><div class="end">${u ? btn(I('user') + ' ' + esc(u.username || 'บัญชีของฉัน'), '/profile', 'secondary') : pending ? '' : btn(I('user') + ' เข้าสู่ระบบ', '/login', 'secondary login-link')}<button class="btn secondary menu-btn" data-menu aria-label="เปิดเมนู" aria-expanded="false">${I('menu')}</button></div></div>`;
 }
 export function shell(S) {
   document.querySelector('#top').innerHTML = pageHeader(location.pathname, S?.user);

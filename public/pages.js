@@ -6,13 +6,13 @@ const titles = {
   '/projects': 'โปรเจกต์ของไทดาลิส', '/news': 'ข่าวจากทีม', '/members': 'คนของไทดาลิส',
   '/projects/tidalis-rp': 'Tidalis RP', '/account': 'บัญชีผู้เล่น', '/login':'เข้าสู่ระบบ', '/profile':'บัญชีของฉัน', '/forgot-password':'ลืมรหัสผ่าน', '/signup': 'สมัครบัญชีผู้เล่น',
   '/register': 'สมัครเข้าโปรเจกต์', '/market': 'บริการผู้เล่น', '/orders': 'ออเดอร์ของฉัน',
-  '/admin': 'หลังบ้านแอดมิน', '/policy/terms': 'ข้อกำหนดการให้บริการ', '/policy/privacy': 'นโยบายความเป็นส่วนตัว',
+  '/admin/login': 'เข้าสู่ระบบแอดมิน', '/admin': 'หลังบ้านแอดมิน', '/policy/terms': 'ข้อกำหนดการให้บริการ', '/policy/privacy': 'นโยบายความเป็นส่วนตัว',
   ...Object.fromEntries(Object.entries(items).map(([key, item]) => ['/service/' + key, item.name]))
 };
 export { titles };
 
-export const accountModes = {'/login':'login','/signup':'signup','/profile':'profile','/forgot-password':'forgot'};
-export const memberPage = path => path === '/market' || path === '/orders' || path.startsWith('/service/');
+export const accountModes = {'/admin/login':'admin-login','/login':'login','/signup':'signup','/profile':'profile','/forgot-password':'forgot'};
+export const memberPage = path => path === '/profile' || path === '/market' || path === '/orders' || path.startsWith('/service/');
 
 const roles = [
   ['founders', 'ผู้สร้าง', 'วางทิศทางของกลุ่มและออกแบบโลกโรลเพลย์'],
@@ -41,14 +41,18 @@ export function directoryPage(path, state) {
   }
 }
 
+export const waitsForSession = path => memberPage(path) || ['/account', '/admin', '/admin/login', '/register'].includes(path);
+export function sessionScreen(error = '') {
+  return `<section class="session-screen"><div class="session-mark${error ? '' : ' waiting'}"><img src="/assets/tidalis-tp.svg" width="54" height="54" alt="Tidalis Group"></div>
+    ${error ? `<p role="alert">${esc(error)}</p><button class="btn secondary" data-reload>ลองอีกครั้ง</button>` : '<p role="status">กำลังโหลดบัญชีของคุณ…</p>'}</section>`;
+}
+
 // Initial HTML contains public information only. Live prices, slots and account data come from the API.
 export function publicPage(path, hash = '') {
+  if (waitsForSession(path)) return sessionScreen();
   const directory = directoryPage(path);
   if (directory) return directory;
   if (accountModes[path] || path === '/account') return accountPage({}, hash || accountModes[path] || 'login');
   if (path.startsWith('/policy/')) return policy(path.split('/')[2]);
   if (path === '/projects/tidalis-rp') return projectPage({});
-  if (path === '/admin') return framed(path, '<p>เฉพาะบัญชีแอดมินที่ยืนยันอีเมลแล้ว</p>' + btn('เข้าสู่ระบบ','/login'));
-  if (memberPage(path)) return accountPage({}, 'login');
-  if (path === '/register') return framed(path, '<section class="panel"><p>เข้าสู่ระบบเพื่อกรอกข้อมูลตัวละครและติดตามผลการสมัคร</p>' + btn('เข้าสู่ระบบ','/login') + ' ' + btn('สมัครบัญชี','/signup','secondary') + '</section>');
 }

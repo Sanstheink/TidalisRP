@@ -53,10 +53,11 @@ async function session(res, uid) {
   await sql('INSERT INTO sessions VALUES(?,?,?)', [hash(key), uid, now() + 86400 * 14]);
   setCookie(res, 'realm_session', key, 86400 * 14);
 }
+const selectAccount = 'SELECT users.*, EXISTS(SELECT 1 FROM admin_users WHERE user_id=users.id) AS staff_access FROM users';
 export async function account(req) {
   const key = cookie(req, 'realm_session');
   if (!key) return null;
-  return one('SELECT users.*, EXISTS(SELECT 1 FROM admin_users WHERE user_id=users.id) AS staff_access FROM users JOIN sessions ON sessions.uid=users.id WHERE token=? AND expires>?', [hash(key), now()]);
+  return one(selectAccount + ' JOIN sessions ON sessions.uid=users.id WHERE token=? AND expires>?', [hash(key), now()]);
 }
 async function passwordHash(p) {
   if (typeof p !== 'string' || p.length < 10 || p.length > 128) fail('ใช้รหัสผ่าน 10–128 ตัวอักษร');
@@ -104,7 +105,7 @@ async function oauthStart(req, res, b, u) {
   const p = b.provider;
   if (!Object.hasOwn(providers, p)) fail('ผู้ให้บริการไม่ถูกต้อง');
   const mode = b.mode;
-  if (!['login', 'signup', 'link'].includes(mode)) fail('คำขอไม่ถูกต้อง');
+  if (!['login', 'admin-login', 'signup', 'link'].includes(mode)) fail('คำขอไม่ถูกต้อง');
   if (mode === 'link' && (!u || p !== 'discord')) fail('กรุณาเข้าสู่ระบบ', 401);
   if (mode === 'signup' && b.accepted !== true) fail('กรุณายอมรับข้อกำหนดก่อนสมัคร');
   const key = process.env[p.toUpperCase() + '_CLIENT_ID'];
@@ -127,6 +128,14 @@ async function oauthStart(req, res, b, u) {
 async function callback(req, res, p, url, u) {
   const st = await one('DELETE FROM oauth_states WHERE state=? AND browser=? AND provider=? AND expires>? RETURNING *', [hash(url.searchParams.get('state') || ''), hash(cookie(req, 'realm_oauth')), p, now()]);
   if (!st) fail('ลิงก์เข้าสู่ระบบหมดอายุ กรุณาลองอีกครั้ง');
+  try {
+    return await finishCallback(res, p, url, u, st);
+  } catch (error) {
+    if (st.mode === 'admin-login') error.staffLogin = true;
+    throw error;
+  }
+}
+async function finishCallback(res, p, url, u, st) {
   const redirect_uri = base() + '/api/store?action=callback-' + p,
     conf = providers[p];
   const t = await fetch(conf.token, {
@@ -155,7 +164,8 @@ async function callback(req, res, p, url, u) {
     sub = String(p === 'discord' ? profile.id : profile.sub);
   if (!sub || sub === 'undefined') fail('บัญชีไม่ถูกต้อง');
   const col = p === 'discord' ? 'discord_id' : 'google_id';
-  let user = await one('SELECT * FROM users WHERE ' + col + '=?', [sub]);
+  let user = await one(selectAccount + ' WHERE ' + col + '=?', [sub]);
+  if (st.mode === 'admin-login' && !isAdmin(user)) fail('บัญชีนี้เข้าใช้งานหลังบ้านไม่ได้', 403);
   if (st.mode === 'link') {
     if (!u || u.id !== st.uid || user && user.id !== u.id || u.discord_id && u.discord_id !== sub) fail('ไม่สามารถเชื่อมบัญชีนี้ได้');
     await sql('UPDATE users SET discord_id=?,discord_name=? WHERE id=?', [sub, profile.username, u.id]);
@@ -172,7 +182,7 @@ async function callback(req, res, p, url, u) {
     };
   }
   await session(res, user.id);
-  return '/register';
+  return st.mode === 'admin-login' ? '/admin' : '/register';
 }
 export async function auth(action, req, res, b, u, url) {
   if (action.startsWith('callback-') && ['discord', 'google'].includes(action.slice(9))) return {
@@ -198,11 +208,12 @@ export async function auth(action, req, res, b, u, url) {
       ok: true
     };
   }
-  if (action === 'login') {
+  if (action === 'login' || action === 'admin-login') {
     await limit(req, 'login', 35);
     const identifier = field(b.email, 1, 254);
-    const user = await one('SELECT * FROM users WHERE email=?', [identifier.toLowerCase()]);
+    const user = await one(selectAccount + ' WHERE email=?', [identifier.toLowerCase()]);
     if (!(await passwordMatches(b.password, user?.password)) || !user?.password) fail('อีเมลหรือรหัสผ่านไม่ถูกต้อง', 401);
+    if (action === 'admin-login' && !isAdmin(user)) fail('บัญชีนี้เข้าใช้งานหลังบ้านไม่ได้', 403);
     await session(res, user.id);
     return {
       ok: true

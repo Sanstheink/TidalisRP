@@ -5,13 +5,34 @@ const socials = mode => {
   const label = mode === 'signup' ? 'สมัครด้วย' : 'เข้าสู่ระบบด้วย';
   return `<div class="socials"><button class="btn secondary" type="button" data-oauth="google" data-mode="${mode}"><span aria-hidden="true" class="google-letter">G</span> ${label} Google</button><button class="btn secondary" type="button" data-oauth="discord" data-mode="${mode}">${I('disc')} ${label} Discord</button></div>`;
 };
+export function staffLogin(user) {
+  const credentials = input('อีเมลแอดมิน', 'email', 'email', '', 'required autocomplete="username"') +
+    input('รหัสผ่าน', 'password', 'password', '', 'required autocomplete="current-password"') +
+    '<a href="/forgot-password" class="textlink compact">ลืมรหัสผ่าน</a>';
+  const notice = user ? `บัญชี ${esc(user.username || user.email)} ไม่มีสิทธิ์เข้าหลังบ้าน กรุณาใช้บัญชีแอดมิน` :
+    'ใช้บัญชีที่ได้รับสิทธิ์จาก Tidalis Group เพื่อจัดการโปรเจกต์';
+  return `<div class="account-layout staff-login"><aside class="account-scene" aria-hidden="true"><img src="/assets/city-aerial.webp" alt=""><span>Tidalis<br><em>Group</em></span></aside>
+    <section class="account-pane"><a class="textlink" href="/login">กลับไปหน้าผู้เล่น</a><h1>เข้าสู่ระบบแอดมิน</h1><p class="account-note">${notice}</p>
+    ${form('admin-login', socials('admin-login') + '<div class="or">หรือใช้อีเมล</div>' + credentials + submit('เข้าสู่หลังบ้าน'))}</section></div>`;
+}
+
+function playerProfile(u) {
+  const links = btn('ใบสมัครของฉัน', '/register', 'secondary') + btn('ออเดอร์ของฉัน', '/orders', 'secondary') +
+    (u.admin ? btn('หลังบ้านแอดมิน', '/admin', 'secondary') : '');
+  return `<div class="profile-wrap wrap"><header class="profile-cover">
+    <div class="profile-intro"><img src="/assets/tidalis-tp.svg" alt="" width="52" height="52"><div><p>โปรไฟล์ผู้เล่น</p><h1>${esc(u.username || u.ic || 'บัญชีของฉัน')}</h1></div></div></header>
+    <div class="profile-layout"><section class="profile-card"><h2>แก้ไขโปรไฟล์</h2>${profileForm(u)}</section>
+    <aside class="profile-sidebar"><section class="profile-card"><h2>สถานะบัญชี</h2><dl><dt>อีเมล</dt><dd>${u.verified ? 'ยืนยันแล้ว' : 'รอการยืนยัน'}</dd><dt>Discord</dt><dd>${u.linked ? 'เชื่อมต่อแล้ว' : 'ยังไม่ได้เชื่อมต่อ'}</dd></dl>
+    ${u.email && !u.verified ? '<button class="btn secondary" data-resend>ส่งอีเมลยืนยันอีกครั้ง</button>' : ''}</section>
+    <nav class="profile-card" aria-label="จัดการบัญชี"><h2>บัญชีของฉัน</h2>${links}<button class="btn subtle" data-logout>ออกจากระบบ</button></nav></aside></div></div>`;
+}
 export function accountPage(S, hash) {
   const mode = hash.split('=')[0] || 'login',
     u = S.user;
   if (mode === 'verify') return authPage('ยืนยันอีเมลของคุณ', form('verify', submit('ยืนยันอีเมล'), `data-token="${esc(hash.slice(7))}"`));
   if (mode === 'reset') return authPage('ตั้งรหัสผ่านใหม่', form('reset', input('รหัสผ่านใหม่ (อย่างน้อย 10 ตัวอักษร)', 'password', 'password', '', 'required minlength="10" maxlength="128" autocomplete="new-password"') + input('ยืนยันรหัสผ่าน', 'confirm', 'password') + submit('บันทึกรหัสผ่าน'), `data-token="${esc(hash.slice(6))}"`));
   if (mode === 'forgot') return authPage('ลืมรหัสผ่าน', form('forgot', input('อีเมลที่ลงทะเบียน', 'email', 'email') + submit('ส่งลิงก์ตั้งรหัสผ่าน')) + btn('กลับไปเข้าสู่ระบบ', '/login', 'subtle'));
-  if (mode === 'profile' && u) return authPage('บัญชีของฉัน', profileForm(u) + `<div class="actions"><button class="btn secondary" data-logout>ออกจากระบบ</button>${u.admin ? btn('หลังบ้านแอดมิน', '/admin') : ''}</div>`);
+  if (mode === 'profile' && u) return playerProfile(u);
   if (u) return authPage('เข้าสู่ระบบแล้ว', btn('ไปที่ใบสมัคร', '/register') + btn('ออเดอร์ของฉัน', '/orders', 'secondary'));
   const signup = mode === 'signup' || mode === 'singup';
   const fields = signup ? input('ชื่อผู้ใช้', 'username', 'text', '', 'required maxlength="40" minlength="2" autocomplete="nickname"') + input('อีเมล', 'email', 'email', '', 'required autocomplete="email"') + input('ชื่อ Discord', 'discord', 'text', '', 'required maxlength="60"') + `<div class="grid2">${input('รหัสผ่าน (10 ตัวขึ้นไป)', 'password', 'password', '', 'required minlength="10" maxlength="128" autocomplete="new-password"')}${input('ยืนยันรหัสผ่าน', 'confirm', 'password', '', 'required autocomplete="new-password"')}</div>` : input('ชื่อผู้ใช้ (อีเมล)', 'email', 'email', '', 'required autocomplete="username"') + input('รหัสผ่าน', 'password', 'password', '', 'required autocomplete="current-password"') + '<a href="/forgot-password" class="textlink compact">ลืมรหัสผ่าน</a>';
@@ -26,7 +47,13 @@ export function accountPage(S, hash) {
 
 }
 function profileForm(u) {
-  return form('profile', input('ชื่อผู้ใช้', 'username', 'text', u.username, 'required minlength="2" maxlength="40"') + (u.email ? `<p class="compact muted">อีเมล · ${esc(u.email)} ${u.verified ? '(ยืนยันแล้ว)' : ''}</p>` : input('อีเมลสำหรับรับผลการสมัคร', 'email', 'email')) + (u.linked ? `<p class="compact">เชื่อม Discord แล้ว · ${esc(u.discord_name)}</p>` : input('ชื่อ Discord', 'discord', 'text', u.discord_name)) + `<div class="grid2">${input('ชื่อตัวละคร (IC)', 'ic', 'text', u.ic)}${input('ชื่อที่ใช้เรียกนอกบท (OC)', 'oc', 'text', u.oc)}</div>` + input('อายุจริงของผู้เล่น (ปีบริบูรณ์)', 'age', 'number', u.age, 'required min="1" max="120"') + submit('บันทึกข้อมูล'));
+  const email = u.email ? `<div class="profile-value"><span>อีเมล</span><strong>${esc(u.email)}</strong></div>` : input('อีเมลสำหรับรับผลการสมัคร', 'email', 'email');
+  const discord = u.linked ? `<div class="profile-value"><span>บัญชี Discord ที่เชื่อมต่อ</span><strong>${esc(u.discord_name)}</strong></div>` : input('ชื่อ Discord', 'discord', 'text', u.discord_name, 'required maxlength="60"');
+  return form('profile', `<fieldset class="profile-group"><legend>ข้อมูลบัญชี</legend>
+    ${input('ชื่อผู้ใช้', 'username', 'text', u.username, 'required minlength="2" maxlength="40"')}${email}${discord}</fieldset>
+    <fieldset class="profile-group"><legend>ข้อมูลผู้เล่นและตัวละคร</legend>
+    <div class="grid2">${input('ชื่อตัวละคร (IC)', 'ic', 'text', u.ic, 'required maxlength="70"')}${input('ชื่อที่ใช้เรียกนอกบท (OC)', 'oc', 'text', u.oc, 'required maxlength="70"')}</div>
+    ${input('อายุจริงของผู้เล่น (ปีบริบูรณ์)', 'age', 'number', u.age, 'required min="1" max="120"')}</fieldset>` + submit('บันทึกข้อมูล'));
 }
 export function register(S) {
   const u = S.user,

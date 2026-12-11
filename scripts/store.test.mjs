@@ -189,10 +189,18 @@ test('Realm Market application and commerce lifecycle', async t => {
     const {user} = await ok('state', undefined, staff);
     await sql('INSERT INTO admin_users(user_id) VALUES(?)', [user.id]);
     assert.equal((await call('admin', {}, staff)).status, 403);
+    const denied = {};
+    assert.equal((await call('admin-login', signup('staff'), denied)).status, 403);
+    assert.equal(denied.realm_session, undefined);
+    assert.equal((await call('admin-login', signup('player'), denied)).status, 403);
+    assert.equal(denied.realm_session, undefined);
     await ok('verify', {
       token: latest('staff@example.test', 'verify')
     }, staff);
     assert.equal((await call('admin', {}, player)).status, 403);
+    const staffSession = {};
+    await ok('admin-login', signup('staff'), staffSession);
+    assert.equal((await ok('session', undefined, staffSession)).user.admin, true);
     const unsafe = [
       {...staffChannel,id:'other'}, {...staffChannel,guild_id:'other'}, {...staffChannel,type:11},
       {...staffChannel,permission_overwrites:staffChannel.permission_overwrites.slice(1)},
@@ -295,7 +303,7 @@ test('Realm Market application and commerce lifecycle', async t => {
     const origin = 'https://www.tidalis.site';
     const headers = {host: 'www.tidalis.site', origin};
     for (const provider of ['google', 'discord']) {
-      for (const mode of ['signup', 'login']) {
+      for (const mode of ['signup', 'login', 'admin-login']) {
         const start = await call('oauth', {provider, mode, accepted:true}, {}, headers);
         assert.equal(start.status, 200);
         assert.equal(new URL(start.body.url).searchParams.get('redirect_uri'),
@@ -340,6 +348,25 @@ test('Realm Market application and commerce lifecycle', async t => {
     await sql("UPDATE outbox SET lease_until=0 WHERE type='payment-role'");
     await ok('retry', {}, staff);
     assert.deepEqual(roles,['https://discord.com/api/v10/guilds/1/members/987654321/roles/2']);
+  });
+  await t.test('staff OAuth checks verified membership before issuing a session', async () => {
+    const uid = (await one('SELECT id FROM users WHERE google_id=?', ['google-fixture'])).id;
+    async function login(jar) {
+      const start = await ok('oauth', {provider:'google', mode:'admin-login'}, jar);
+      const state = new URL(start.url).searchParams.get('state');
+      return call('callback-google&code=fixture&state=' + state, undefined, jar);
+    }
+    const denied = {};
+    assert.match((await login(denied)).location, /^\/admin\/login#error=/);
+    assert.equal(denied.realm_session, undefined);
+    await sql('INSERT INTO admin_users(user_id) VALUES(?)', [uid]);
+    try {
+      const allowed = {};
+      assert.equal((await login(allowed)).location, '/admin');
+      assert.equal((await ok('session', undefined, allowed)).user.admin, true);
+    } finally {
+      await sql('DELETE FROM admin_users WHERE user_id=?', [uid]);
+    }
   });
   await t.test('skin options priced server-side; duplicate transaction or slip denied; delivery works', async () => {
     skin = (await ok('order', order('skin', {
