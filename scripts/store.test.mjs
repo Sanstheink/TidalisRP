@@ -239,6 +239,43 @@ test('Realm Market application and commerce lifecycle', async t => {
     assert.equal((await ok('state')).community.find(x => x.key === 'notice').title,'');
     assert.equal((await call('community-save',{...data,id:'unknown'},staff)).status,400);
   });
+  await t.test('homepage reads saved copy and rejects stale or unauthorized edits', async () => {
+    const text = {id:'hero', title:'ข่าวจากกลุ่ม', body:'บันทึกจากหลังบ้าน', revision:1};
+    assert.equal((await call('homepage-save',text)).status,401);
+    assert.equal((await call('homepage-save',text,player)).status,403);
+    assert.equal((await call('homepage-save',{...text,body:' '},staff)).status,400);
+    await ok('homepage-save',text,staff);
+    assert.equal((await call('homepage-save',text,staff)).status,409);
+    const guest = await ok('state&view=group');
+    assert.equal(guest.sections.find(row => row.id === 'hero').body,text.body);
+    assert.equal(guest.user,null);
+    assert.equal(guest.workload,undefined);
+    const office = await ok('admin',{tab:'site'},staff);
+    assert.deepEqual(guest.sections,office.sections);
+    assert.deepEqual(guest.community,office.community);
+  });
+  await t.test('all nine staff tabs render their own authorized payload', async () => {
+    const {admin} = await import('../public/admin.js');
+    for (const tab of ['overview','applications','orders','refunds','season','catalog','policies','site','jobs']) {
+      const payload = await ok('admin',{tab},staff);
+      assert.match(admin(payload,tab),new RegExp('href="/admin#'+tab+'" aria-current="page"'));
+      assert.equal((await call('admin',{tab},player)).status,403);
+    }
+  });
+  await t.test('production without a database never reports a sample season', async () => {
+    const previousDb = process.env.DATABASE_URL;
+    const previousEnv = process.env.VERCEL;
+    try {
+      delete process.env.DATABASE_URL;
+      process.env.VERCEL = '1';
+      const result = await call('state&view=group');
+      assert.equal(result.status,503);
+      assert.equal(result.body.season,undefined);
+    } finally {
+      if (previousDb) process.env.DATABASE_URL = previousDb;
+      if (previousEnv === undefined) delete process.env.VERCEL; else process.env.VERCEL = previousEnv;
+    }
+  });
   await t.test('checkout is idempotent and ownership is enforced', async () => {
     const b = order('pass');
     pass = (await ok('order', b, player)).id;

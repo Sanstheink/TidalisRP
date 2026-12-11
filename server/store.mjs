@@ -1,6 +1,8 @@
 import {grantPaymentRole, sendCharacter} from './discord.mjs';
 import { sql, one, rows } from './db.mjs';
 import { id, fail, field, hash, now, publicUser, isAdmin, enqueue } from './auth.mjs';
+const publicContent = () => rows('SELECT key,title,body,revision FROM community_content ORDER BY key');
+const homepageSections = () => rows('SELECT id,title,body,revision FROM homepage_sections ORDER BY id');
 const active = () => one("SELECT * FROM seasons ORDER BY id DESC LIMIT 1");
 const requireUser = u => {
   if (!u) fail('กรุณาเข้าสู่ระบบ', 401);
@@ -47,14 +49,14 @@ export async function apiStore(action, b, u) {
   if (action === 'policies') return {documents: await rows('SELECT id,body,revision FROM policy_documents ORDER BY id'), user:publicUser(u)};
   if (action === 'state') {
     if (!u || b.view === 'group') {
-      return {user:publicUser(u),season:await active(),community:await rows('SELECT key,title,body,revision FROM community_content ORDER BY key')};
+      return {user:publicUser(u),season:await active(),community:await publicContent(),sections:await homepageSections()};
     }
     await expire();
     const ctx = await context(u?.id);
     return {
       ...ctx,
       user: publicUser(u),
-      community: await rows('SELECT key,title,body,revision FROM community_content ORDER BY key'),
+      community: await publicContent(),
       catalog: await rows('SELECT * FROM catalog'),
       options: await rows('SELECT * FROM options WHERE enabled=1 ORDER BY rowid'),
       used: (await one('SELECT count(*) AS n FROM orders WHERE season=? AND slot IS NOT NULL', [ctx.season.id])).n,
@@ -160,6 +162,14 @@ export async function apiStore(action, b, u) {
     };
   }
   requireAdmin(u);
+  if (action === 'homepage-save') {
+    if (!['hero','project'].includes(b.id)) fail('ไม่พบส่วนของหน้าแรก', 404);
+    const revision = Number(b.revision);
+    if (!Number.isSafeInteger(revision) || revision < 1) fail('รุ่นของเนื้อหาไม่ถูกต้อง');
+    await changed('UPDATE homepage_sections SET title=?,body=?,revision=revision+1 WHERE id=? AND revision=?',
+      [field(b.title,1,100),field(b.body,1,1500),b.id,revision]);
+    return {ok:true,revision:revision+1};
+  }
   if (action === 'policy-save') {
     if (!['terms', 'privacy'].includes(b.id)) fail('ไม่พบเอกสาร', 404);
     const body = field(b.body, 1, 50000);
@@ -198,7 +208,11 @@ export async function apiStore(action, b, u) {
     const wants = (...tabs) => !b.tab || tabs.includes(tab);
     if (wants('overview','orders','season')) await expire();
     return {
+      user: publicUser(u),
       season: await active(),
+      catalog: wants('catalog') ? await rows('SELECT id,price,details FROM catalog ORDER BY id') : [],
+      community: wants('site') ? await publicContent() : [],
+      sections: wants('site') ? await homepageSections() : [],
       policies: wants('policies') ? await rows('SELECT id,body,revision FROM policy_documents ORDER BY id') : [],
       workload: wants('overview') ? await one(`SELECT
         (SELECT count(*) FROM applications WHERE status='pending' AND season=(SELECT max(id) FROM seasons)) AS applications,
@@ -229,6 +243,7 @@ export async function apiStore(action, b, u) {
   }
   if (action === 'season') {
     const s = await active();
+    if (b.seasonId != null && Number(b.seasonId) !== s.id) fail('เปลี่ยนซีซันแล้ว กรุณาโหลดข้อมูลใหม่',409);
     if (b.status === 'new') {
       if (s.status !== 'closed') fail('ปิดซีซันเดิมก่อน');
       await sql("INSERT INTO seasons(id,name,status) VALUES(?,?, 'draft')", [s.id + 1, field(b.name, 2, 60)]);

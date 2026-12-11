@@ -1,6 +1,5 @@
 import { diagnosticCode } from '../server/diagnostics.mjs';
 import { transaction } from '../server/postgres.mjs';
-import { previewState } from '../server/defaults.mjs';
 import { ensure } from '../server/db.mjs';
 import { auth, account, base, fail, cookie, publicUser } from '../server/auth.mjs';
 import { apiStore, flush } from '../server/store.mjs';
@@ -34,12 +33,7 @@ export default async function handler(req, res) {
     }
     if (action === 'state' && req.method === 'GET') b.view = url.searchParams.get('view');
     if ((process.env.VERCEL || process.env.NODE_ENV === 'production') && !process.env.DATABASE_URL) {
-      if (action === 'state') {
-        res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        res.end(JSON.stringify(previewState()));
-        return;
-      }
-      fail('ร้านอยู่ในโหมดตัวอย่าง ยังไม่เปิดทำรายการ', 503);
+      fail('เชื่อมต่อฐานข้อมูลไม่ได้ กรุณาลองอีกครั้ง', 503);
     }
     stage = 'database-init';
     await ensure();
@@ -55,7 +49,13 @@ export default async function handler(req, res) {
       return;
     }
     stage = 'send-jobs';
-    if (req.method === 'POST' && !['oauth', 'login', 'admin-login', 'logout', 'orders', 'admin', 'slip'].includes(action)) await flush();
+    if (req.method === 'POST' && ['signup','forgot','resend','profile','apply','application-review','review','retry'].includes(action)) {
+      // The mutation is committed. Failed deliveries remain in the outbox for the next run.
+      try { await flush(); } catch (error) {
+        console.error('outbox unavailable', 'code=' + diagnosticCode(error));
+        if (action === 'retry') fail('ยังตรวจคิวงานไม่ได้ กรุณาลองอีกครั้ง', 503);
+      }
+    }
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify(result));
   } catch (error) {

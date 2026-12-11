@@ -38,7 +38,7 @@ export async function migrate(seed) {
   let stage = 'database-connect';
   await transaction(async () => {
     const tx = transactions.getStore();
-    const migrations = ['202612040001_tidalis','202612050001_discord','202612100001_policies','202612100002_staff'];
+    const migrations = ['202612040001_tidalis','202612050001_discord','202612100001_policies','202612100002_staff','20261211022344_homepage_sections'];
     const [registry] = await tx.unsafe("SELECT to_regclass('tidalis.migrations') AS name");
     if (registry.name) {
       const applied = await tx.unsafe('SELECT version FROM tidalis.migrations');

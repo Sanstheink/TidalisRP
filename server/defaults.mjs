@@ -31,17 +31,3 @@ export const defaultOptions = [{
   price: 70,
   enabled: 1
 }];
-export function previewState() {
-  return {
-    preview: true,
-    season: {
-      id: 1,
-      name: 'Season 01',
-      status: 'draft'
-    },
-    user: null,
-    application: null,
-    hasPass: false,
-    community: []
-  };
-}

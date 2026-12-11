@@ -63,3 +63,6 @@ h2{font-size:clamp(24px,2.45vw,37px);line-height:1.4;font-weight:650;letter-spac
 .join p { color: #faf7ee; }
 
 @media(max-width:400px){.mast-inner{column-gap:4px;width:96%}.mast .identity span{font-size:15px}.nav-actions .signup-link{font-size:13px}}
+#homepage-status:empty {display:none}
+#homepage-retry {font:inherit;background:transparent;color:var(--teal);cursor:pointer}
+#hero-intro,#project-description {white-space:pre-line;overflow-wrap:anywhere}

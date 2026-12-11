@@ -24,7 +24,7 @@ async function api(action, data, view = '') {
     body: JSON.stringify(data)
   });
   const obj = await resp.json();
-  if (!resp.ok) throw Error(obj.error || 'ทำรายการไม่สำเร็จ');
+  if (!resp.ok) throw Object.assign(Error(obj.error || 'ทำรายการไม่สำเร็จ'), {status:resp.status});
   return obj;
 }
 function go(url) {
@@ -50,13 +50,11 @@ async function render(top = false) {
   try {
     const groupView = ['/projects', '/news', '/members', '/projects/tidalis-rp'].includes(path);
     const action = isAccount ? 'session' : path.startsWith('/policy/') ? 'policies' : 'state';
-    const state = await api(action, undefined, groupView ? 'group' : '');
+    const state = path === '/admin'
+      ? await api('admin', {tab:hash || 'overview'})
+      : await api(action, undefined, groupView ? 'group' : '');
     if (current !== epoch) return;
     S = state;
-    if (path === '/admin' && !S.user?.admin) {
-      location.replace('/admin/login');
-      return;
-    }
     if (path === '/admin/login' && S.user?.admin) {
       location.replace('/admin');
       return;
@@ -73,7 +71,7 @@ async function render(top = false) {
     else if (path === '/market') html = home(S);else if (accountModes[path] || path === '/account') {
       html = path === '/admin/login' ? staffLogin(S.user) : accountPage(S, hash);
       if (hash.startsWith('error=')) toast(decodeURIComponent(hash.slice(6)));
-    } else if (path === '/register') html = register(S);else if (path.startsWith('/policy/')) html = policy(path.split('/')[2], S.documents.find(doc => doc.id === path.split('/')[2]));else if (path.startsWith('/service/')) html = service(S, path.split('/')[2]);else if (path === '/orders') html = orderPage(S, S.user ? await api('orders', {}) : null);else if (path === '/admin') html = (await import('./admin.js')).admin(S, S.user?.admin ? await api('admin', {tab:hash || 'overview'}) : null, hash);else html = '<div class="wrap page">ไม่พบหน้าเว็บ ' + btn('กลับหน้าร้าน', '/market') + '</div>';
+    } else if (path === '/register') html = register(S);else if (path.startsWith('/policy/')) html = policy(path.split('/')[2], S.documents.find(doc => doc.id === path.split('/')[2]));else if (path.startsWith('/service/')) html = service(S, path.split('/')[2]);else if (path === '/orders') html = orderPage(S, S.user ? await api('orders', {}) : null);else if (path === '/admin') html = (await import('./admin.js')).admin(state, hash);else html = '<div class="wrap page">ไม่พบหน้าเว็บ ' + btn('กลับหน้าร้าน', '/market') + '</div>';
     if (current !== epoch) return;
     // Keep an already displayed sign-in form intact while the session check completes.
     const authForm = main.querySelector('[data-form="login"], [data-form="signup"]');
@@ -89,6 +87,10 @@ async function render(top = false) {
     });
   } catch (e) {
     if (current !== epoch) return;
+    if (path === '/admin' && [401,403].includes(e.status)) {
+      location.replace('/admin/login');
+      return;
+    }
     S = undefined;
     shell(S);
     main.innerHTML = waitsForSession(path) ? sessionScreen(e.message) : (publicPage(path, hash) || '') + '<div class="wrap page"><p class="alert">' + esc(e.message) + '</p><button class="btn secondary" data-reload>โหลดอีกครั้ง</button></div>';
@@ -140,7 +142,12 @@ document.addEventListener('submit', async e => {
     }
     if (['reset', 'verify'].includes(action)) b.token = f.dataset.token;
     const result = await api(action, b);
-    if (action === 'community-save' || action === 'policy-save') {
+    if (['homepage-save','community-save','season'].includes(action) && 'BroadcastChannel' in window) {
+      const channel = new BroadcastChannel('tidalis-homepage');
+      channel.postMessage('published');
+      channel.close();
+    }
+    if (['homepage-save','community-save','policy-save'].includes(action)) {
       f.elements.revision.value = result.revision;
       toast(action === 'policy-save' ? 'เผยแพร่เอกสารแล้ว' : 'บันทึกขึ้นหน้าแรกแล้ว');
       return;
