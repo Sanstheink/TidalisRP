@@ -1,3 +1,4 @@
+import { setupCookies } from './cookies.js';
 import {adminRoutes, catalogRoutes, guidePath, legacyDestination, loginDestination} from './routes.js';
 import { titles, directoryPage, publicPage, accountModes, memberPage, waitsForSession, sessionScreen } from './pages.js';
 import { esc, baht, home, catalogPage, shell, policy, btn } from './ui.js';
@@ -5,7 +6,7 @@ import { accountPage, staffLogin, register, service, orderPage } from './player.
 import { projectPage, projectGuide } from './project.js';
 const main = document.querySelector('#main'),
   dialog = document.querySelector('#viewer');
-try { document.documentElement.dataset.motion = sessionStorage.getItem('tidalis.hero.motion') || ''; } catch {}
+setupCookies();
 let S,
   epoch = 0,
   timer;

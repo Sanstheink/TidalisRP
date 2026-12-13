@@ -12,6 +12,6 @@ export function groupFooter(user) {
       <div class="td-foot-main"><div class="td-foot-brand"><a href="/" aria-label="Tidalis Group หน้าแรก"><img src="/assets/tidalis-tp.svg" alt="" loading="lazy" width="40" height="40"><span>TIDALIS GROUP</span></a><p>คณะบุคคลไทดาลิส<br>กลุ่มผู้สร้างโปรเจกต์ Minecraft Roleplay</p></div>
         <nav class="td-foot-nav" aria-label="เมนูส่วนท้าย">${navigation}</nav>
       </div>
-      <div class="td-credit"><span>© Tidalis Group</span><span>โปรเจกต์ชุมชนอิสระ ไม่มีความเกี่ยวข้องกับ Mojang หรือ Microsoft</span></div>
+      <div class="td-credit"><span>© Tidalis Group</span><button type="button" data-cookie-settings>ตั้งค่าคุกกี้</button><span>โปรเจกต์ชุมชนอิสระ ไม่มีความเกี่ยวข้องกับ Mojang หรือ Microsoft</span></div>
     </div></div>`;
 }

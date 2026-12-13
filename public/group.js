@@ -1,3 +1,4 @@
+import { setupCookies } from './cookies.js';
 import { renderCommunity } from './members.js';
 import { groupFooter } from './group-footer.js';
 import { setupLanding } from './landing.js';
@@ -17,6 +18,7 @@ const oldLinks = {about:'/about', projects:'/projects', news:'/news', members:'/
 const oldSection = location.hash.slice(1);
 if (Object.hasOwn(oldLinks,oldSection)) location.replace(oldLinks[oldSection]);
 select('#group-footer').innerHTML = groupFooter();
+setupCookies();
 setupLanding();
 
 async function refresh() {

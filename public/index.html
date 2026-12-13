@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#f4f1e8"><meta name="description" content="คณะบุคคลไทดาลิส ข่าวสาร โปรเจกต์ ทีมงาน และการสมัครเข้าเล่น Tidalis RP">
 <title>Tidalis Group · คณะบุคคลไทดาลิส</title><link rel="icon" href="/assets/tidalis-tp.svg">
 <link rel="preload" as="image" href="/assets/city-bridge.webp" fetchpriority="high">
-<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/group.css"><link rel="stylesheet" href="/footer.css"><link rel="stylesheet" href="/motion.css"><script type="module" src="/group.js"></script></head>
+<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/group.css"><link rel="stylesheet" href="/footer.css"><link rel="stylesheet" href="/motion.css"><link rel="stylesheet" href="/opening.css"><link rel="stylesheet" href="/cookies.css"><script type="module" src="/group.js"></script></head>
 <body>
 <a class="skip" href="#content">ข้ามไปเนื้อหา</a>
 <header class="mast"><div class="mast-inner">
@@ -13,9 +13,13 @@
 <div class="nav-actions"><a href="/admin/overview" id="staff-entry" hidden>หลังบ้าน</a><a id="group-account" class="account-link" href="/profile"><span>บัญชีของฉัน</span></a><a id="group-signup" hidden class="signup-link" href="/signup">สมัครบัญชี</a><button type="button" class="menu-toggle" hidden aria-label="เปิดเมนู" aria-expanded="false" aria-controls="navigation">☰</button></div>
 </div></header>
 <main id="content" tabindex="-1">
-<section class="cover frame" id="home" aria-labelledby="group-name">
-<div class="hero-copy" id="about"><p class="eyeline" id="hero-caption"></p><h1 id="group-name"><span>Tidalis</span><br><em>Group</em></h1><p class="intro" id="hero-intro"></p><div class="hero-links"><a class="primary" href="/projects">สำรวจโปรเจกต์</a><a class="under" href="/members">รู้จักทีมของเรา</a></div></div>
-<figure class="seascape"><img class="ocean" src="/assets/city-bridge.webp" alt="" fetchpriority="high"><div class="ocean-shade"></div>  <div class="brand-stage" aria-label="โลโก้ Tidalis Production" role="img"><div class="logo-glow"></div><div class="ripple"></div>
+<section class="cover" id="home" aria-labelledby="group-name">
+  <figure class="seascape" aria-hidden="true">
+    <img class="ocean" src="/assets/city-bridge.webp" alt="" fetchpriority="high" width="2048" height="921">
+    <div class="ocean-shade"></div><div class="stage-light"></div>
+  </figure>
+  <div class="opening-layout">
+    <div class="brand-stage" aria-label="โลโก้ Tidalis Production" role="img"><div class="logo-glow"></div><div class="ripple"></div>
     <div class="emblem-holder"><svg id="tidalis-monogram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 215" aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id="gold-foil-grad" gradientUnits="userSpaceOnUse" x1="43" y1="32" x2="216" y2="183">
@@ -86,9 +90,17 @@
           />
         </g>
       </svg></div>
-    <span class="signature-title">TIDALIS</span><span class="signature-sub">PRODUCTION</span></div>
-  <div class="scene-chooser" hidden><button type="button" data-scene-step="-1" aria-label="ภาพเมืองก่อนหน้า">‹</button><span id="scene-name" aria-live="polite">สะพานเข้าเมือง</span><button type="button" data-scene-step="1" aria-label="ภาพเมืองถัดไป">›</button></div><div class="motion-tools"><button class="replay-control" type="button" aria-label="เล่นแอนิเมชันโลโก้ตั้งแต่ต้น" title="เล่นโลโก้ซ้ำ" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v5h5M4.5 10a8 8 0 1 1 .4 6"/></svg></button><button class="motion-control" type="button" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="pause-icon" d="M8 5v14m8-14v14"/><path class="play-icon" d="m7 4 12 8-12 8z"/></svg><span>หยุดภาพเคลื่อนไหว</span></button></div>
-</figure>
+    <span class="seal-signature">Tidalis Production</span></div>
+    <div class="hero-copy" id="about">
+      <p class="eyeline" id="hero-caption"></p>
+      <h1 id="group-name"><span class="title-line"><span>Tidalis</span></span> <span class="title-line"><em>Group</em></span></h1>
+      <p class="intro" id="hero-intro"></p>
+      <div class="hero-links"><a class="primary" href="/projects">สำรวจโปรเจกต์ <span class="project-arrow" aria-hidden="true"></span></a><a class="under" href="/members">รู้จักทีมของเรา</a></div>
+    </div>
+  </div>
+  <div class="scene-rail"><div class="scene-chooser" hidden><button type="button" data-scene-step="-1" aria-label="ภาพเมืองก่อนหน้า">‹</button><span class="scene-count" aria-hidden="true">01 / 06</span><span id="scene-name" aria-live="polite">สะพานเข้าเมือง</span><button type="button" data-scene-step="1" aria-label="ภาพเมืองถัดไป">›</button></div><div class="motion-tools"><button class="replay-control" type="button" aria-label="เล่นอินโทรอีกครั้ง" title="เล่นอินโทรอีกครั้ง" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v5h5M4.5 10a8 8 0 1 1 .4 6"/></svg></button><button class="motion-control" type="button" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="pause-icon" d="M8 5v14m8-14v14"/><path class="play-icon" d="m7 4 12 8-12 8z"/></svg><span>หยุดภาพเคลื่อนไหว</span></button></div></div>
+  <div class="stage-wings" aria-hidden="true"><img class="curtain-mark" src="/assets/tidalis-tp.svg" alt="" width="92" height="72"></div>
+  <button class="skip-opening" type="button" hidden>ข้ามอินโทร <span aria-hidden="true">→</span></button>
 </section>
 <section class="journal frame" aria-label="โปรเจกต์และข่าวสาร">
 <article class="feature" id="projects"><h2>โปรเจกต์ของเรา</h2><a class="feature-image" href="/projects/tidalis-rp"><img src="/assets/city-aerial.webp" alt="ดูโปรเจกต์ Tidalis RP ภาพถนนและอาคารในเมืองจากมุมสูง" loading="lazy"></a><div class="feature-copy"><div><p class="eyeline">Minecraft Roleplay</p><h3 id="project-title"></h3></div><a class="under" href="/projects/tidalis-rp">รายละเอียดโปรเจกต์</a></div><p id="project-description"></p></article>
