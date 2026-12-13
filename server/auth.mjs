@@ -1,3 +1,4 @@
+import {loginDestination} from '../public/routes.js';
 import { randomBytes, randomUUID, createHash, scrypt as rawScrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { sql, one } from './db.mjs';
@@ -78,7 +79,7 @@ async function mailToken(u, purpose) {
   await enqueue('mail', {
     to: u.email,
     subject: purpose === 'verify' ? 'ยืนยันอีเมล Tidalis Group' : 'ตั้งรหัสผ่าน Tidalis Group',
-    text: 'เปิดลิงก์นี้ภายใน 1 ชั่วโมง\n' + base() + '/account/#' + purpose + '=' + v
+    text: 'เปิดลิงก์นี้ภายใน 1 ชั่วโมง\n' + base() + (purpose === 'verify' ? '/verify-email' : '/reset-password') + '#token=' + v
   });
 }
 export async function limit(req, action, max) {
@@ -112,7 +113,8 @@ async function oauthStart(req, res, b, u) {
   if (!key || !process.env[p.toUpperCase() + '_CLIENT_SECRET']) fail('ช่องทางนี้ยังไม่ได้เชื่อมต่อ กรุณาใช้อีเมล', 503);
   const state = token(),
     browser = token();
-  await sql('INSERT INTO oauth_states VALUES(?,?,?,?,?,?)', [hash(state), p, mode, u?.id || null, hash(browser), now() + 600]);
+  const storedMode = b.next && ['login','admin-login'].includes(mode) ? mode + '|' + loginDestination(mode, b.next) : mode;
+  await sql('INSERT INTO oauth_states VALUES(?,?,?,?,?,?)', [hash(state), p, storedMode, u?.id || null, hash(browser), now() + 600]);
   setCookie(res, 'realm_oauth', browser, 600);
   const params = new URLSearchParams({
     client_id: key,
@@ -128,6 +130,9 @@ async function oauthStart(req, res, b, u) {
 async function callback(req, res, p, url, u) {
   const st = await one('DELETE FROM oauth_states WHERE state=? AND browser=? AND provider=? AND expires>? RETURNING *', [hash(url.searchParams.get('state') || ''), hash(cookie(req, 'realm_oauth')), p, now()]);
   if (!st) fail('ลิงก์เข้าสู่ระบบหมดอายุ กรุณาลองอีกครั้ง');
+  const [mode, next] = st.mode.split('|');
+  st.mode = mode;
+  st.next = next;
   try {
     return await finishCallback(res, p, url, u, st);
   } catch (error) {
@@ -182,7 +187,7 @@ async function finishCallback(res, p, url, u, st) {
     };
   }
   await session(res, user.id);
-  return st.mode === 'admin-login' ? '/admin' : '/register';
+  return loginDestination(st.mode, st.next);
 }
 export async function auth(action, req, res, b, u, url) {
   if (action.startsWith('callback-') && ['discord', 'google'].includes(action.slice(9))) return {

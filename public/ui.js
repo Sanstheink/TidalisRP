@@ -1,3 +1,4 @@
+import {catalogRoutes, adminRoutes} from './routes.js';
 import { groupFooter } from './group-footer.js';
 export const items = {
   pass: {
@@ -81,19 +82,22 @@ export function brand() {
 export const policyLinks = '<a href="/policy/terms" target="_blank" rel="noopener">ข้อกำหนดการให้บริการ</a> และ <a href="/policy/privacy" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a>';
 export const statuses = s => `<span class="tag">${esc(label(s))}</span>`;
 export function catalog(S, filter = 'all') {
-  const groups = [['all', 'ทั้งหมด'], ['access', 'ค่าเข้าเล่น'], ['skin', 'สกินและแอดออน'], ['partner', 'พาร์ทเนอร์']];
+  const groups = {all:'ทั้งหมด', access:'ค่าเข้าเล่น', skin:'สกินและแอดออน', partner:'พาร์ทเนอร์'};
   const cards = Object.entries(items).filter(([, x]) => filter === 'all' || x.group === filter).map(([k, x]) => `<a class="card" data-id="${k}" href="/service/${k}"><div class="art"><img src="/assets/${k}.webp" alt="">${k === 'special' ? '<span class="slot">เหลือ ' + (2 - S.used) + '/2 คิว</span>' : ''}</div><div class="cardbody"><div class="category">${x.cat}</div><h3>${x.name}</h3><p>${x.desc}</p><div class="cardfoot"><span>${esc(price(k, S.catalog.find(c => c.id === k)))}</span>${I('chev')}</div></div></a>`).join('');
-  return `<div class="section-head"><div><div class="eyebrow"><i class="rule"></i> SERVICE CATALOG</div><h2>บริการของโปรเจกต์</h2></div><div class="market-tabs" aria-label="หมวดบริการ">${groups.map(([id, t]) => `<button class="tab ${id === filter ? 'sel' : ''}" data-filter="${id}" aria-pressed="${id === filter}">${t}</button>`).join('')}</div></div><div class="cards">${cards}</div>`;
+  return `<div class="section-head"><div><div class="eyebrow"><i class="rule"></i> SERVICE CATALOG</div><h2>บริการของโปรเจกต์</h2></div><nav class="market-tabs" aria-label="หมวดบริการ">${[...catalogRoutes].map(([path,id]) => `<a class="tab ${id === filter ? 'sel' : ''}" href="${path}" ${id === filter ? 'aria-current="page"' : ''}>${groups[id]}</a>`).join('')}</nav></div><div class="cards">${cards}</div>`;
 }
 export function home(S) {
-  return `<div class="wrap"><section class="hero"><img class="scene" src="/assets/city-cafe.webp" alt="ร้านกาแฟริมถนนในเมือง Tidalis RP"><div class="hero-copy"><div class="eyebrow"><i class="rule"></i> MINECRAFT ROLEPLAY</div><h1>Tidalis <span>Market</span></h1><p>ร้านค้าสำหรับผู้เล่นโรลเพลย์ สมัครเข้าเล่นซีซัน<br>นำเข้าสกิน และจองแอดออนสำหรับตัวละครของคุณ</p><div class="actions">${btn(I('grid') + ' ดูบริการทั้งหมด', '/market#catalog')}${btn(I('ticket') + ' สมัครเข้าโปรเจกต์', '/register', 'secondary')}</div></div><div class="scene-status"><span class="dot ${S.season.status === 'open' ? '' : 'off'}"></span>${esc(S.season.name)} · ${label(S.season.status)}</div></section><section class="catalog" id="catalog"><div id="catalog-body">${catalog(S)}</div><div class="info-bar">${I('book')}<span><strong>ก่อนเข้าเล่น</strong> อ่านเงื่อนไขการสมัคร การชำระเงิน และการขอคืนเงินของโปรเจกต์</span><a href="/policy/terms">อ่านข้อกำหนด</a></div></section></div>`;
+  return `<div class="wrap"><section class="hero"><img class="scene" src="/assets/city-cafe.webp" alt="ร้านกาแฟริมถนนในเมือง Tidalis RP"><div class="hero-copy"><div class="eyebrow"><i class="rule"></i> MINECRAFT ROLEPLAY</div><h1>Tidalis <span>Market</span></h1><p>ร้านค้าสำหรับผู้เล่นโรลเพลย์ สมัครเข้าเล่นซีซัน<br>นำเข้าสกิน และจองแอดออนสำหรับตัวละครของคุณ</p><div class="actions">${btn(I('grid') + ' ดูบริการทั้งหมด', '/market/catalog')}${btn(I('ticket') + ' สมัครเข้าโปรเจกต์', '/register', 'secondary')}</div></div><div class="scene-status"><span class="dot ${S.season.status === 'open' ? '' : 'off'}"></span>${esc(S.season.name)} · ${label(S.season.status)}</div></section></div>`;
+}
+export function catalogPage(S, filter) {
+  return `<div class="wrap page"><a class="crumb" href="/market">กลับหน้าบริการผู้เล่น</a><h1 class="page-title">${{all:'บริการทั้งหมด',access:'ค่าเข้าเล่น',skin:'สกินและแอดออน',partner:'พาร์ทเนอร์'}[filter]}</h1><section class="catalog" id="catalog"><div id="catalog-body">${catalog(S, filter)}</div><div class="info-bar">${I('book')}<span><strong>ก่อนเข้าเล่น</strong> อ่านเงื่อนไขการสมัคร การชำระเงิน และการขอคืนเงินของโปรเจกต์</span><a href="/policy/terms">อ่านข้อกำหนด</a></div></section></div>`;
 }
 export function pageHeader(p, u, pending = false) {
   const link = (href, name, on) => `<a class="${on ? 'active' : ''}" href="${href}">${name}</a>`;
   const groupPage = ['/projects', '/news', '/members'].includes(p);
   const links = groupPage
     ? link('/projects', 'โปรเจกต์', p === '/projects') + link('/news', 'ข่าวจากทีม', p === '/news') + link('/members', 'คนของไทดาลิส', p === '/members')
-    : `${link('/projects/tidalis-rp', 'โปรเจกต์ RP', p.startsWith('/projects'))}${u ? link('/market', 'บริการผู้เล่น', p === '/market' || p.startsWith('/service')) : ''}${link('/register', 'สมัครเข้าโปรเจกต์', p === '/register')}${u ? link('/orders', 'ออเดอร์ของฉัน', p === '/orders') : ''}${u?.admin ? link('/admin', 'แอดมิน', p === '/admin') : ''}`;
+    : `${link('/projects/tidalis-rp', 'โปรเจกต์ RP', p.startsWith('/projects'))}${u ? link('/market', 'บริการผู้เล่น', p === '/market' || catalogRoutes.has(p) || p.startsWith('/service')) : ''}${link('/register', 'สมัครเข้าโปรเจกต์', p === '/register')}${u ? link('/orders', 'ออเดอร์ของฉัน', p === '/orders') : ''}${u?.admin ? link('/admin/overview', 'แอดมิน', adminRoutes.has(p)) : ''}`;
   return `<div class="wrap bar">${brand()}<nav class="nav" aria-label="เมนูหลัก">${links}</nav><div class="end">${u ? btn(I('user') + ' ' + esc(u.username || 'บัญชีของฉัน'), '/profile', 'secondary') : pending ? '' : btn(I('user') + ' เข้าสู่ระบบ', '/login', 'secondary login-link')}<button class="btn secondary menu-btn" data-menu aria-label="เปิดเมนู" aria-expanded="false">${I('menu')}</button></div></div>`;
 }
 export function shell(S) {

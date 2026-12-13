@@ -1,10 +1,11 @@
+import {adminPages as tabs, adminPath as href} from './routes.js';
 import { items, esc, btn, baht, input, txt, form, submit, box, back, statuses, label } from './ui.js';
 import { chat } from './player.js';
 const jobLabels = {mail:'ส่งอีเมล', 'payment-role':'มอบยศชำระเงิน', character:'ส่งใบสมัครตัวละคร'};
 const attr = id => `data-id="${esc(id)}"`;
 const choose = (name, values) => `<label>เลือกการดำเนินการ<select name="${name}">${values.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
 export function admin(D, tab = 'overview') {
-  const apps = D.applications.map(a => `<div class="item"><div class="row"><b>${esc(a.ic)} · ${esc(a.oc)}</b>${statuses(a.status)}</div><p class="compact muted">ซีซัน ${a.season} · อายุ ${a.age} · ${esc(a.email)} · Discord ${esc(a.discord_name)}</p>${a.character_details ? '<p>' + esc(a.character_details) + '</p>' : ''}${a.status === 'pending' && a.season === D.season.id && D.season.status === 'open' ? form('application-review', choose('status', [['approved', 'ผ่านการสมัคร'], ['rejected', 'ไม่ผ่าน']]) + txt('หมายเหตุแจ้งผล', 'note', '', '') + submit('บันทึกผลและแจ้งอีเมล'), attr(a.id)) : ''}</div>`).join('');
+  const apps = D.applications.map(a => `<div class="item"><div class="row"><b>${esc(a.ic)} · ${esc(a.oc)}</b>${statuses(a.status)}</div><p class="compact muted">ซีซัน ${a.season} · อายุ ${a.age} · ${esc(a.email)} · Discord ${esc(a.discord_name)}</p>${a.character_details ? '<p>' + esc(a.character_details) + '</p>' : ''}${a.status === 'pending' && a.season === D.season?.id && D.season.status === 'open' ? form('application-review', choose('status', [['approved', 'ผ่านการสมัคร'], ['rejected', 'ไม่ผ่าน']]) + txt('หมายเหตุแจ้งผล', 'note', '', '') + submit('บันทึกผลและแจ้งอีเมล'), attr(a.id)) : ''}</div>`).join('');
   const orders = D.orders.map(o => {
     const file = o.file_url ? `<a class="textlink" href="${esc(o.file_url)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์ไฟล์จากผู้เล่น</a>` : '';
     const review = ['review', 'requested', 'paid'].includes(o.status) ? form('review', choose('decision', o.status === 'review' ? [['approve', 'ยืนยันเงินเข้าร้านแล้ว'], ['reject', 'ปฏิเสธหลักฐาน']] : o.status === 'paid' ? [['deliver', 'ส่งมอบงานแล้ว']] : [['reject', 'ปฏิเสธคำขอ']]) + txt('หมายเหตุ (จำเป็นเมื่อปฏิเสธ)', 'note', '', '') + submit('บันทึกการตรวจ'), attr(o.id)) : '';
@@ -18,14 +19,8 @@ export function admin(D, tab = 'overview') {
     open: [['playing', 'เริ่มซีซันและปิดรับสมัคร'], ['closed', 'ปิดซีซัน']],
     playing: [['closed', 'ปิดซีซัน']],
     closed: [['new', 'สร้างซีซันใหม่']]
-  }[D.season.status];
-  const tabs = {
-    overview: 'ภาพรวม', applications: 'ใบสมัครผู้เล่น', orders: 'ออเดอร์และสลิป',
-    refunds: 'คำร้องคืนเงิน', season: 'ซีซันและคิวพิเศษ', catalog: 'บริการและราคา',
-    policies: 'ข้อกำหนดและความเป็นส่วนตัว', site: 'จัดการหน้าแรก', jobs: 'อีเมลและงาน Discord'
-  };
+  }[D.season?.status || 'closed'];
   if (!Object.hasOwn(tabs, tab)) tab = 'overview';
-  const href = key => '/admin#' + key;
   const empty = '<p class="office-empty">ยังไม่มีรายการ</p>';
   const published = new Map(D.community.map(x => [x.key,x]));
   const editor = (key, caption) => {
@@ -39,7 +34,7 @@ export function admin(D, tab = 'overview') {
     const slot = D.slots.find(s => s.slot === n);
     return '<li><b>คิว ' + n + '</b><span>' + (slot ? esc(slot.username) + ' · ' + esc(label(slot.status)) : 'ว่าง') + '</span></li>';
   }).join('');
-  const seasonPanel = '<section class="office-card"><h3>' + esc(D.season.name) + ' · ' + esc(label(D.season.status)) + '</h3><p>คิวแอดออนพิเศษประจำซีซัน</p><ul class="office-slots">' + slots + '</ul></section>';
+  const seasonPanel = !D.season ? '<p class="office-empty">ยังไม่ได้สร้างซีซัน</p>' : '<section class="office-card"><h3>' + esc(D.season.name) + ' · ' + esc(label(D.season.status)) + '</h3><p>คิวแอดออนพิเศษประจำซีซัน</p><ul class="office-slots">' + slots + '</ul></section>';
   const metric = (count, title, key) => '<a class="office-metric" href="' + href(key) + '"><b>' + count + '</b><span>' + title + '</span></a>';
   let body;
   switch (tab) {
@@ -50,7 +45,7 @@ export function admin(D, tab = 'overview') {
     case 'applications': body = apps; break;
     case 'orders': body = orders; break;
     case 'refunds': body = cases; break;
-    case 'season': body = seasonPanel + form('season', choose('status', next) + (D.season.status === 'closed' ? input('ชื่อซีซันใหม่', 'name') : '') + '<input type="hidden" name="seasonId" value="' + D.season.id + '">' + submit('เปลี่ยนสถานะซีซัน')); break;
+    case 'season': body = seasonPanel + form('season', choose('status', next) + (!D.season || D.season.status === 'closed' ? input('ชื่อซีซันใหม่', 'name') : '') + '<input type="hidden" name="seasonId" value="' + (D.season?.id ?? 0) + '">' + submit('เปลี่ยนสถานะซีซัน')); break;
     case 'catalog': body = catalog + '<hr><h3>ออปชันสกิน</h3>' + D.options.map(option).join('<hr>') + '<hr>' + option({price:0,enabled:true}); break;
     case 'policies': body = D.policies.map(doc => form('policy-save',
       '<label>' + (doc.id === 'terms' ? 'ข้อกำหนดการให้บริการ' : 'นโยบายความเป็นส่วนตัว') +
@@ -58,7 +53,7 @@ export function admin(D, tab = 'overview') {
       '<input type="hidden" name="revision" value="' + doc.revision + '">' + submit('เผยแพร่เอกสาร'), attr(doc.id))).join('<hr>'); break;
     case 'site':
       body = '<p><a class="textlink" href="/" target="_blank" rel="noopener">เปิดหน้าแรกเพื่อตรวจผล</a></p>' +
-        D.sections.map(section => form('homepage-save',
+        ['hero','project'].map(id => D.sections.find(section => section.id === id) || {id,revision:0}).map(section => form('homepage-save',
           '<h3>' + (section.id === 'hero' ? 'แนะนำกลุ่ม' : 'โปรเจกต์บนหน้าแรก') + '</h3>' +
           input('หัวข้อ', 'title', 'text', section.title, 'required maxlength="100"') + txt('ข้อความ', 'body', section.body) +
           '<input type="hidden" name="revision" value="' + section.revision + '">' + submit('เผยแพร่หน้าแรก'), attr(section.id))).join('<hr>') +

@@ -140,7 +140,7 @@ const signup = name => ({
   discord: name,
   accepted: true
 });
-const latest = (to, action) => sent.filter(m => m.to.includes(to) && m.text.includes('#' + action + '=')).at(-1)?.text.split('=').at(-1);
+const latest = (to, action) => sent.filter(m => m.to.includes(to) && m.text.includes((action === 'verify' ? '/verify-email' : '/reset-password') + '#token=')).at(-1)?.text.split('=').at(-1);
 const order = (product, more = {}) => ({
   product,
   options: [],
@@ -258,7 +258,7 @@ test('Realm Market application and commerce lifecycle', async t => {
     const {admin} = await import('../public/admin.js');
     for (const tab of ['overview','applications','orders','refunds','season','catalog','policies','site','jobs']) {
       const payload = await ok('admin',{tab},staff);
-      assert.match(admin(payload,tab),new RegExp('href="/admin#'+tab+'" aria-current="page"'));
+      assert.match(admin(payload,tab),new RegExp('href="/admin/'+tab+'" aria-current="page"'));
       assert.equal((await call('admin',{tab},player)).status,403);
     }
   });
@@ -399,7 +399,7 @@ test('Realm Market application and commerce lifecycle', async t => {
     await sql('INSERT INTO admin_users(user_id) VALUES(?)', [uid]);
     try {
       const allowed = {};
-      assert.equal((await login(allowed)).location, '/admin');
+      assert.equal((await login(allowed)).location, '/admin/overview');
       assert.equal((await ok('session', undefined, allowed)).user.admin, true);
     } finally {
       await sql('DELETE FROM admin_users WHERE user_id=?', [uid]);
@@ -561,4 +561,35 @@ test('Realm Market application and commerce lifecycle', async t => {
       password: 'new-test-password'
     }, player);
   });
+  await t.test('empty production content can be managed without publishing a season automatically', async () => {
+    await sql('DELETE FROM seasons');
+    await sql("DELETE FROM homepage_sections WHERE id='project'");
+    const {admin} = await import('../public/admin.js');
+    for (const tab of ['overview','applications','season','site']) {
+      const view = admin(await ok('admin',{tab},staff),tab);
+      if (tab === 'season') assert.match(view,/name="seasonId" value="0"/);
+      if (tab === 'site') assert.match(view,/data-id="project"/);
+    }
+    const copy = {id:'project', title:'Tidalis RP', body:'ข้อมูลโปรเจกต์', revision:0};
+    await ok('homepage-save',copy,staff);
+    assert.equal((await call('homepage-save',copy,staff)).status,409);
+    assert.equal((await ok('state&view=group')).season ?? null,null);
+    const max = (await one('SELECT max(season) AS id FROM orders')).id;
+    await ok('season',{status:'new', seasonId:0, name:'Season QA'},staff);
+    const season = (await ok('state&view=group')).season;
+    assert.ok(season.id > max);
+    assert.equal(season.status,'draft');
+  });
+  await t.test('addressable routes preserve old bookmarks and restrict sign-in destinations', async () => {
+    const {adminRoutes,legacyDestination,loginDestination} = await import('../public/routes.js');
+    for (const [path, key] of adminRoutes) {
+      assert.equal(legacyDestination('/admin',key),path);
+      assert.equal(loginDestination('admin-login',path),path);
+    }
+    assert.equal(loginDestination('admin-login','https://example.org/'),'/admin/overview');
+    assert.equal(loginDestination('login','/admin/jobs'),'/register');
+    assert.equal(legacyDestination('/account','reset=abc'),'/reset-password#token=abc');
+    assert.equal(legacyDestination('/market','catalog'),'/market/catalog');
+  });
+
 });

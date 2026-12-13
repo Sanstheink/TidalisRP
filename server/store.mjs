@@ -37,6 +37,7 @@ async function expire() {
 }
 async function context(uid) {
   const s = await active();
+  if (!s) return {season:null,application:null,hasPass:false};
   const application = uid ? await one('SELECT * FROM applications WHERE uid=? AND season=?', [uid, s.id]) : null;
   const pass = uid ? await one("SELECT id FROM orders WHERE uid=? AND season=? AND product='pass' AND paid_at IS NOT NULL", [uid, s.id]) : null;
   return {
@@ -59,7 +60,7 @@ export async function apiStore(action, b, u) {
       community: await publicContent(),
       catalog: await rows('SELECT * FROM catalog'),
       options: await rows('SELECT * FROM options WHERE enabled=1 ORDER BY rowid'),
-      used: (await one('SELECT count(*) AS n FROM orders WHERE season=? AND slot IS NOT NULL', [ctx.season.id])).n,
+      used: (await one('SELECT count(*) AS n FROM orders WHERE season=? AND slot IS NOT NULL', [ctx.season?.id ?? null])).n,
       methods: Object.keys(qr())
     };
   }
@@ -69,6 +70,7 @@ export async function apiStore(action, b, u) {
     if (!u.verified) fail('กรุณายืนยันอีเมลก่อนส่งใบสมัคร');
     if (!u.terms) fail('กรุณายอมรับข้อกำหนด');
     const s = await active();
+    if (!s) fail('ยังไม่มีซีซันเปิดรับสมัคร',409);
     await changed("INSERT INTO applications(id,uid,season,ic,oc,age,character_details) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM seasons WHERE id=? AND status='open') ON CONFLICT(uid,season) DO NOTHING", [id(), u.id, s.id, u.ic, u.oc, u.age, field(b.character_details ?? '', 0, 1000), s.id]);
     return {
       ok: true
@@ -95,6 +97,7 @@ export async function apiStore(action, b, u) {
       application,
       hasPass
     } = await context(u.id);
+    if (!season) fail('ยังไม่มีซีซันเปิดรับรายการ',409);
     const product = await one('SELECT * FROM catalog WHERE id=?', [field(b.product)]);
     if (!product) fail('ไม่พบบริการ', 404);
     if (!['open', 'playing'].includes(season.status)) fail('ซีซันนี้ยังไม่เปิดรับรายการ', 409);
@@ -165,9 +168,13 @@ export async function apiStore(action, b, u) {
   if (action === 'homepage-save') {
     if (!['hero','project'].includes(b.id)) fail('ไม่พบส่วนของหน้าแรก', 404);
     const revision = Number(b.revision);
-    if (!Number.isSafeInteger(revision) || revision < 1) fail('รุ่นของเนื้อหาไม่ถูกต้อง');
-    await changed('UPDATE homepage_sections SET title=?,body=?,revision=revision+1 WHERE id=? AND revision=?',
-      [field(b.title,1,100),field(b.body,1,1500),b.id,revision]);
+    if (b.revision == null || b.revision === '' || !Number.isSafeInteger(revision) || revision < 0) fail('รุ่นของเนื้อหาไม่ถูกต้อง');
+    const title = field(b.title,1,100), body = field(b.body,1,1500);
+    if (revision === 0) {
+      await changed('INSERT INTO homepage_sections(id,title,body) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING',[b.id,title,body]);
+    } else {
+      await changed('UPDATE homepage_sections SET title=?,body=?,revision=revision+1 WHERE id=? AND revision=?',[title,body,b.id,revision]);
+    }
     return {ok:true,revision:revision+1};
   }
   if (action === 'policy-save') {
@@ -243,11 +250,14 @@ export async function apiStore(action, b, u) {
   }
   if (action === 'season') {
     const s = await active();
-    if (b.seasonId != null && Number(b.seasonId) !== s.id) fail('เปลี่ยนซีซันแล้ว กรุณาโหลดข้อมูลใหม่',409);
+    if (b.seasonId != null && Number(b.seasonId) !== (s?.id ?? 0)) fail('เปลี่ยนซีซันแล้ว กรุณาโหลดข้อมูลใหม่',409);
     if (b.status === 'new') {
-      if (s.status !== 'closed') fail('ปิดซีซันเดิมก่อน');
-      await sql("INSERT INTO seasons(id,name,status) VALUES(?,?, 'draft')", [s.id + 1, field(b.name, 2, 60)]);
+      if (s && s.status !== 'closed') fail('ปิดซีซันเดิมก่อน');
+      await sql(`INSERT INTO seasons(id,name,status) SELECT coalesce(max(used_id),0)+1,?, 'draft'
+        FROM (SELECT id AS used_id FROM seasons UNION ALL SELECT season FROM applications UNION ALL SELECT season FROM orders) previous`,
+        [field(b.name, 2, 60)]);
     } else {
+      if (!s) fail('กรุณาสร้างซีซันก่อน',409);
       if (!{
         draft: ['open'],
         open: ['playing', 'closed'],

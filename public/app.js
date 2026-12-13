@@ -1,9 +1,11 @@
-import { directoryPage, publicPage, accountModes, memberPage, waitsForSession, sessionScreen } from './pages.js';
-import { esc, baht, home, catalog, shell, policy, btn } from './ui.js';
+import {adminRoutes, catalogRoutes, guidePath, legacyDestination, loginDestination} from './routes.js';
+import { titles, directoryPage, publicPage, accountModes, memberPage, waitsForSession, sessionScreen } from './pages.js';
+import { esc, baht, home, catalogPage, shell, policy, btn } from './ui.js';
 import { accountPage, staffLogin, register, service, orderPage } from './player.js';
-import { projectPage } from './project.js';
+import { projectPage, projectGuide } from './project.js';
 const main = document.querySelector('#main'),
   dialog = document.querySelector('#viewer');
+try { document.documentElement.dataset.motion = sessionStorage.getItem('tidalis.hero.motion') || ''; } catch {}
 let S,
   epoch = 0,
   timer;
@@ -38,62 +40,69 @@ function go(url) {
 }
 async function render(top = false) {
   const current = ++epoch;
-  let path = location.pathname.replace(/\/$/, '');
-  let hash = location.hash.slice(1);
-  if (path === '/account' || path === '/account/signup') {
-    const old = {login:'/login',signin:'/login',singin:'/login',signup:'/signup',singup:'/signup',profile:'/profile',forgot:'/forgot-password'};
-    const target = path === '/account/signup' ? '/signup' : (Object.hasOwn(old, hash) ? old[hash] : (!hash ? '/login' : ''));
-    if (target) {history.replaceState({}, '', target); path = target; hash = '';}
+  const path = location.pathname.replace(/\/$/, '');
+  const fragment = location.hash.slice(1);
+  const destination = legacyDestination(path, fragment);
+  if (destination) {
+    location.replace(destination);
+    return;
   }
-  hash ||= accountModes[path] || '';
-  const isAccount = Boolean(accountModes[path]) || path === '/account';
+  const params = new URLSearchParams(fragment);
+  const mode = accountModes[path];
+  let token = '';
+  if (mode === 'reset' || mode === 'verify') {
+    token = params.get('token') || history.state?.accountToken || '';
+    if (params.has('token')) history.replaceState({accountToken:token}, '', path);
+  }
+  if (params.has('error')) history.replaceState({}, '', path + location.search);
+  const adminSection = adminRoutes.get(path);
   try {
-    const groupView = ['/projects', '/news', '/members', '/projects/tidalis-rp'].includes(path);
-    const action = isAccount ? 'session' : path.startsWith('/policy/') ? 'policies' : 'state';
-    const state = path === '/admin'
-      ? await api('admin', {tab:hash || 'overview'})
+    const groupView = ['/about', '/projects', '/news', '/members', '/projects/tidalis-rp'].includes(path);
+    const action = mode || path === guidePath ? 'session' : path.startsWith('/policy/') ? 'policies' : 'state';
+    const state = adminSection
+      ? await api('admin', {tab:adminSection})
       : await api(action, undefined, groupView ? 'group' : '');
     if (current !== epoch) return;
     S = state;
     if (path === '/admin/login' && S.user?.admin) {
-      location.replace('/admin');
+      location.replace(loginDestination('admin-login', new URLSearchParams(location.search).get('next')));
       return;
     }
     if (memberPage(path) && !S.user) {
-      history.replaceState({}, '', '/login');
-      path = '/login';
-      hash = 'login';
+      location.replace('/login?next=' + encodeURIComponent(path));
+      return;
     }
     shell(S);
     let html;
-    if (['/projects', '/news', '/members'].includes(path)) html = directoryPage(path, S);
+    if (['/about', '/projects', '/news', '/members'].includes(path)) html = directoryPage(path, S);
+    else if (path === guidePath) html = projectGuide();
+    else if (!S.season && (path === '/market' || catalogRoutes.has(path) || path.startsWith('/service/'))) {
+      html = '<div class="wrap page"><h1 class="page-title">บริการผู้เล่น</h1><p>ยังไม่ประกาศซีซันใหม่</p></div>';
+    } else if (catalogRoutes.has(path)) html = catalogPage(S, catalogRoutes.get(path));
     else if (path === '/projects/tidalis-rp') html = projectPage(S);
-    else if (path === '/market') html = home(S);else if (accountModes[path] || path === '/account') {
-      html = path === '/admin/login' ? staffLogin(S.user) : accountPage(S, hash);
-      if (hash.startsWith('error=')) toast(decodeURIComponent(hash.slice(6)));
-    } else if (path === '/register') html = register(S);else if (path.startsWith('/policy/')) html = policy(path.split('/')[2], S.documents.find(doc => doc.id === path.split('/')[2]));else if (path.startsWith('/service/')) html = service(S, path.split('/')[2]);else if (path === '/orders') html = orderPage(S, S.user ? await api('orders', {}) : null);else if (path === '/admin') html = (await import('./admin.js')).admin(state, hash);else html = '<div class="wrap page">ไม่พบหน้าเว็บ ' + btn('กลับหน้าร้าน', '/market') + '</div>';
+    else if (path === '/market') html = home(S);else if (mode) {
+      html = path === '/admin/login' ? staffLogin(S.user) : accountPage(S, mode, token);
+      if (params.has('error')) toast(params.get('error'));
+    } else if (path === '/register') html = register(S);else if (path.startsWith('/policy/')) html = policy(path.split('/')[2], S.documents.find(doc => doc.id === path.split('/')[2]));else if (path.startsWith('/service/')) html = service(S, path.split('/')[2]);else if (path === '/orders') html = orderPage(S, S.user ? await api('orders', {}) : null);else if (adminSection) html = (await import('./admin.js')).admin(state, adminSection);else html = '<div class="wrap page">ไม่พบหน้าเว็บ ' + btn('กลับหน้าร้าน', '/market') + '</div>';
     if (current !== epoch) return;
     // Keep an already displayed sign-in form intact while the session check completes.
     const authForm = main.querySelector('[data-form="login"], [data-form="signup"]');
-    const keepForm = Boolean(accountModes[path] || path === '/account') && !S.user && authForm &&
-      (hash === 'signup' || hash === 'singup' ? authForm.dataset.form === 'signup' : (!hash || hash === 'login') && authForm.dataset.form === 'login');
+    const keepForm = !S.user && authForm && ['login','signup'].includes(mode) && authForm.dataset.form === mode;
     if (!keepForm) main.innerHTML = html;
-    document.title = path === '/market' ? 'บริการผู้เล่น · Tidalis RP' : (main.querySelector('h1')?.textContent || 'หน้าร้าน') + ' · Tidalis Group';
-    if (path === '/market' && hash === 'catalog') document.querySelector('#catalog').scrollIntoView();
-    else if(path === '/projects/tidalis-rp' && hash === 'guide') document.querySelector('#guide').scrollIntoView();
-    else if (top) window.scrollTo({
+    document.title = (titles[path] || 'Tidalis RP') + ' · Tidalis Group';
+    if (top) window.scrollTo({
       top: 0,
       behavior: 'instant'
     });
   } catch (e) {
     if (current !== epoch) return;
-    if (path === '/admin' && [401,403].includes(e.status)) {
-      location.replace('/admin/login');
+    if (adminSection && [401,403].includes(e.status)) {
+      location.replace('/admin/login?next=' + encodeURIComponent(path));
       return;
     }
     S = undefined;
     shell(S);
-    main.innerHTML = waitsForSession(path) ? sessionScreen(e.message) : (publicPage(path, hash) || '') + '<div class="wrap page"><p class="alert">' + esc(e.message) + '</p><button class="btn secondary" data-reload>โหลดอีกครั้ง</button></div>';
+    main.innerHTML = waitsForSession(path) ? sessionScreen(e.message) : (publicPage(path) || '') + '<div class="wrap page"><p class="alert">' + esc(e.message) + '</p><button class="btn secondary" data-reload>โหลดอีกครั้ง</button></div>';
   }
 }
 async function slipData(file) {
@@ -156,13 +165,13 @@ document.addEventListener('submit', async e => {
       f.innerHTML = '<p class="alert">หากมีบัญชีกับอีเมลนี้ ระบบจะส่งลิงก์ตั้งรหัสผ่านให้</p>';
       return;
     }
-    if (action === 'admin-login') return go('/admin');
+    if (action === 'admin-login' || action === 'login') return go(loginDestination(action, new URLSearchParams(location.search).get('next')));
     if (action === 'profile' && location.pathname === '/profile') {
       await render();
       toast('บันทึกโปรไฟล์แล้ว');
       return;
     }
-    if (['signup', 'login', 'profile', 'verify'].includes(action)) {
+    if (['signup', 'profile', 'verify'].includes(action)) {
       toast(action === 'verify' ? 'ยืนยันอีเมลแล้ว' : 'บันทึกเรียบร้อย');
       return go('/register');
     }
@@ -190,22 +199,10 @@ document.addEventListener('click', async e => {
     main.focus();
     return;
   }
-  if (t.matches('a') && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && !t.target && t.origin === location.origin && t.pathname !== '/') {
-    e.preventDefault();
-    go(t.pathname + t.search + t.hash);
-    return;
-  }
   if (t.matches('[data-menu]')) {
     const nav = document.querySelector('.nav');
     nav.classList.toggle('open');
     t.setAttribute('aria-expanded', nav.classList.contains('open'));
-    return;
-  }
-  if (t.dataset.filter) {
-    document.querySelector('#catalog-body').innerHTML = catalog(S, t.dataset.filter);
-    document.querySelector('[data-filter="' + t.dataset.filter + '"]').focus({
-      preventScroll: true
-    });
     return;
   }
   if (t.classList.contains('close-dialog')) {
@@ -227,6 +224,7 @@ document.addEventListener('click', async e => {
         const d = await api('oauth', {
           provider: t.dataset.oauth,
           mode: t.dataset.mode,
+          next: new URLSearchParams(location.search).get('next'),
           accepted: !!consent?.checked
         });
         location.assign(d.url);

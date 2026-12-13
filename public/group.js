@@ -13,6 +13,9 @@ const texts = {
 };
 let request;
 
+const oldLinks = {about:'/about', projects:'/projects', news:'/news', members:'/members', register:'/register', home:'/'};
+const oldSection = location.hash.slice(1);
+if (Object.hasOwn(oldLinks,oldSection)) location.replace(oldLinks[oldSection]);
 select('#group-footer').innerHTML = groupFooter();
 setupLanding();
 
@@ -31,16 +34,18 @@ async function refresh() {
     const sections = new Map(data.sections.map(section => [section.id,section]));
     const hero = sections.get('hero');
     const project = sections.get('project');
-    if (!hero || !project || !Object.hasOwn(texts,data.season?.status)) throw Error();
-    select('#hero-caption').textContent = hero.title;
-    select('#hero-intro').textContent = hero.body;
-    select('#project-title').textContent = project.title;
-    select('#project-description').textContent = project.body;
+    if (data.season && !Object.hasOwn(texts,data.season.status)) throw Error();
+    select('#hero-caption').textContent = hero?.title || '';
+    select('#hero-intro').textContent = hero?.body || '';
+    select('#projects').hidden = !project;
+    select('#project-title').textContent = project?.title || '';
+    select('#project-description').textContent = project?.body || '';
     renderCommunity(data.community);
-    select('#news-heading').textContent = project.title + ' · ' + data.season.name;
-    select('#season-note').textContent = texts[data.season.status];
-    select('#join-status').textContent = data.season.name + ' · ' + texts[data.season.status];
-    select('#register .primary').textContent = data.season.status === 'open' ? 'สมัครเข้าเล่น' : 'ดูสถานะการสมัคร';
+    const seasonNote = data.season ? texts[data.season.status] : 'ยังไม่ประกาศซีซันใหม่';
+    select('#news-heading').textContent = [project?.title, data.season?.name].filter(Boolean).join(' · ') || 'ข่าวรับสมัคร';
+    select('#season-note').textContent = seasonNote;
+    select('#join-status').textContent = [data.season?.name, seasonNote].filter(Boolean).join(' · ');
+    select('#register .primary').textContent = data.season?.status === 'open' ? 'สมัครเข้าเล่น' : 'ดูสถานะการสมัคร';
     select('#staff-entry').hidden = !data.user?.admin;
     select('#group-footer').innerHTML = groupFooter(data.user);
     const account = select('#group-account');

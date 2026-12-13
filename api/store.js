@@ -65,7 +65,7 @@ export default async function handler(req, res) {
     if (status === 500) console.error('store error', 'stage=' + (error.tidalisStage || stage), 'code=' + diagnosticCode(error));
     if (callback) {
       res.writeHead(303, {
-        Location: (error.staffLogin ? '/admin/login' : '/account/') + '#error=' + encodeURIComponent(msg)
+        Location: (error.staffLogin ? '/admin/login' : '/login') + '#error=' + encodeURIComponent(msg)
       });
       res.end();
       return;

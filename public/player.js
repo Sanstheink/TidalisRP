@@ -18,7 +18,7 @@ export function staffLogin(user) {
 
 function playerProfile(u) {
   const links = btn('ใบสมัครของฉัน', '/register', 'secondary') + btn('ออเดอร์ของฉัน', '/orders', 'secondary') +
-    (u.admin ? btn('หลังบ้านแอดมิน', '/admin', 'secondary') : '');
+    (u.admin ? btn('หลังบ้านแอดมิน', '/admin/overview', 'secondary') : '');
   return `<div class="profile-wrap wrap"><header class="profile-cover">
     <div class="profile-intro"><img src="/assets/tidalis-tp.svg" alt="" width="52" height="52"><div><p>โปรไฟล์ผู้เล่น</p><h1>${esc(u.username || u.ic || 'บัญชีของฉัน')}</h1></div></div></header>
     <div class="profile-layout"><section class="profile-card"><h2>แก้ไขโปรไฟล์</h2>${profileForm(u)}</section>
@@ -26,11 +26,11 @@ function playerProfile(u) {
     ${u.email && !u.verified ? '<button class="btn secondary" data-resend>ส่งอีเมลยืนยันอีกครั้ง</button>' : ''}</section>
     <nav class="profile-card" aria-label="จัดการบัญชี"><h2>บัญชีของฉัน</h2>${links}<button class="btn subtle" data-logout>ออกจากระบบ</button></nav></aside></div></div>`;
 }
-export function accountPage(S, hash) {
-  const mode = hash.split('=')[0] || 'login',
-    u = S.user;
-  if (mode === 'verify') return authPage('ยืนยันอีเมลของคุณ', form('verify', submit('ยืนยันอีเมล'), `data-token="${esc(hash.slice(7))}"`));
-  if (mode === 'reset') return authPage('ตั้งรหัสผ่านใหม่', form('reset', input('รหัสผ่านใหม่ (อย่างน้อย 10 ตัวอักษร)', 'password', 'password', '', 'required minlength="10" maxlength="128" autocomplete="new-password"') + input('ยืนยันรหัสผ่าน', 'confirm', 'password') + submit('บันทึกรหัสผ่าน'), `data-token="${esc(hash.slice(6))}"`));
+export function accountPage(S, mode, token = '') {
+  const u = S.user;
+  if (['reset','verify'].includes(mode) && !/^[a-f0-9]{64}$/.test(token)) return authPage('ลิงก์ไม่สมบูรณ์', mode === 'reset' ? btn('ขอลิงก์ตั้งรหัสผ่านใหม่','/forgot-password') : btn('ไปที่โปรไฟล์เพื่อขออีเมลยืนยัน','/profile'));
+  if (mode === 'verify') return authPage('ยืนยันอีเมลของคุณ', form('verify', submit('ยืนยันอีเมล'), `data-token="${esc(token)}"`));
+  if (mode === 'reset') return authPage('ตั้งรหัสผ่านใหม่', form('reset', input('รหัสผ่านใหม่ (อย่างน้อย 10 ตัวอักษร)', 'password', 'password', '', 'required minlength="10" maxlength="128" autocomplete="new-password"') + input('ยืนยันรหัสผ่าน', 'confirm', 'password') + submit('บันทึกรหัสผ่าน'), `data-token="${esc(token)}"`));
   if (mode === 'forgot') return authPage('ลืมรหัสผ่าน', form('forgot', input('อีเมลที่ลงทะเบียน', 'email', 'email') + submit('ส่งลิงก์ตั้งรหัสผ่าน')) + btn('กลับไปเข้าสู่ระบบ', '/login', 'subtle'));
   if (mode === 'profile' && u) return playerProfile(u);
   if (u) return authPage('เข้าสู่ระบบแล้ว', btn('ไปที่ใบสมัคร', '/register') + btn('ออเดอร์ของฉัน', '/orders', 'secondary'));
@@ -59,12 +59,13 @@ export function register(S) {
   const u = S.user,
     a = S.application,
     s = S.season;
+  if (!s) return authPage('สมัครเข้าโปรเจกต์', '<p>ยังไม่ประกาศซีซันใหม่</p>');
   let b = '';
   if (!u) b = `<p>เข้าสู่ระบบหรือสร้างบัญชีเพื่อส่งใบสมัครเข้าเล่น RP</p><div class="actions">${btn('สมัครบัญชี', '/signup')}${btn('เข้าสู่ระบบ', '/login', 'secondary')}</div>`;else if (!u.ic || !u.oc || !u.age || !u.username || !u.discord_name) b = profileForm(u);else {
     b = `<div class="item"><div class="row"><b>${esc(u.ic)}</b>${btn('แก้ไขโปรไฟล์', '/profile', 'small secondary')}</div><p class="compact muted">OC · ${esc(u.oc)}　|　อายุ ${esc(u.age)} ปี　|　Discord · ${esc(u.discord_name)}</p></div>`;
     if (!u.verified) b += `<div class="alert">กรุณากดยืนยันอีเมลที่ ${esc(u.email)} เพื่อส่งใบสมัคร</div><button class="btn secondary" data-resend>ส่งอีเมลยืนยันอีกครั้ง</button>`;
     if (a) b += `<div class="item">${statuses(a.status)}<p>${esc(a.note)}</p></div>`;
-    if (S.hasPass) b += btn('ดูบริการสกินและแอดออน', '/market#catalog');else if (a?.status === 'approved' && s.status === 'open') b += btn('ไปชำระค่าเข้าเล่น', '/service/pass');else if (!a && u.verified && s.status === 'open') b += form('apply', '<label>รายละเอียดตัวละครในเกม (ถ้ามี)<textarea name="character_details" maxlength="1000" placeholder="ประวัติ อาชีพ หรือบทบาทที่อยากเล่น"></textarea></label><p class="compact muted">บอตจะส่งชื่อ IC ชื่อ Discord และรายละเอียดตัวละครให้แอดมินพิจารณาในห้องส่วนตัว</p>' + submit('ส่งใบสมัครเข้าโปรเจกต์'));
+    if (S.hasPass) b += btn('ดูบริการสกินและแอดออน', '/market/catalog');else if (a?.status === 'approved' && s.status === 'open') b += btn('ไปชำระค่าเข้าเล่น', '/service/pass');else if (!a && u.verified && s.status === 'open') b += form('apply', '<label>รายละเอียดตัวละครในเกม (ถ้ามี)<textarea name="character_details" maxlength="1000" placeholder="ประวัติ อาชีพ หรือบทบาทที่อยากเล่น"></textarea></label><p class="compact muted">บอตจะส่งชื่อ IC ชื่อ Discord และรายละเอียดตัวละครให้แอดมินพิจารณาในห้องส่วนตัว</p>' + submit('ส่งใบสมัครเข้าโปรเจกต์'));
   }
   if (s.status !== 'open') b += `<p class="alert">ปิดรับใบสมัครใหม่สำหรับซีซันนี้</p>`;
   return `<div class="page wrap narrow">${back()}<div class="eyebrow">${esc(s.name)}</div><h1 class="page-title">สมัครเข้าโปรเจกต์</h1><div class="panel stack">${b}</div></div>`;
@@ -94,7 +95,7 @@ export function orderPage(S, D) {
   const orders = D.orders.map(o => {
     const c = D.refunds.find(r => r.order_id === o.id);
     const opts = JSON.parse(o.selection);
-    const allowNewTransfer = o.season === S.season.id && (o.product === 'pass' ? S.season.status === 'open' : ['open', 'playing'].includes(S.season.status));
+    const allowNewTransfer = o.season === S.season?.id && (o.product === 'pass' ? S.season.status === 'open' : ['open', 'playing'].includes(S.season.status));
     const transferNotice = allowNewTransfer ? '' : '<p class="alert">ซีซันปิดรับโอนรายการนี้แล้ว หากโอนก่อนปิดรับ กรุณาเลือกช่องทางเดิมและส่งหลักฐานเพื่อให้ทีมงานตรวจ</p>';
     const pay = o.status === 'awaiting' ? Object.keys(D.qr).length ? transferNotice + form('proof', `<label>เลือก QR ร้านค้า<select name="method" data-qr-select><option value="">เลือกช่องทางชำระเงิน</option>${Object.keys(D.qr).map(k => `<option value="${k}" data-url="${allowNewTransfer ? esc(D.qr[k]) : ''}">${methods[k]}</option>`).join('')}</select></label><img class="qr hidden" alt="QR ร้านค้าสำหรับออเดอร์นี้">${input('เลขอ้างอิงธุรกรรมจากสลิป', 'reference')}${input('แนบสลิป (JPG หรือ PNG)', 'slip', 'file', '', 'required accept="image/png,image/jpeg"')}${submit('ส่งหลักฐานให้แอดมินตรวจ')}`, `data-id="${o.id}"`) : '<p class="alert">ร้านยังไม่ได้เปิดช่องทาง QR กรุณารอทีมงานก่อนโอนเงิน</p>' : '';
     return `<article class="item"><div class="row"><h3>${items[o.product].name}</h3>${statuses(o.status)}</div><p class="muted compact">#${o.id.slice(0, 8)} · ${esc(o.created)} UTC · ${esc(opts.map(x => x.label).join(', '))}</p><b class="total">${o.product === 'partner' && o.status === 'requested' ? 'รอใบเสนอราคา' : baht(o.total)}</b>${o.review_note ? `<p>ทีมงาน · ${esc(o.review_note)}</p>` : ''}${o.expires && o.status === 'awaiting' ? `<p class="compact muted">ชำระภายใน ${new Date(o.expires * 1000).toLocaleString('th-TH')}</p>` : ''}${pay}${['awaiting', 'requested'].includes(o.status) ? form('cancel', submit('ยกเลิกออเดอร์'), `data-id="${o.id}"`) : ''}${o.paid_at && !c ? `<details><summary>คุยกับแอดมินเรื่องคืนเงิน</summary>${form('refund-open', txt('เหตุผลหรือสิ่งที่ต้องการแจ้ง', 'message') + submit('เปิดคำร้อง'), `data-id="${o.id}"`)}</details>` : ''}${c ? chat(c, D.messages) : ''}</article>`;
