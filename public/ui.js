@@ -94,6 +94,7 @@ export function catalogPage(S, filter) {
 }
 export function pageHeader(p, u, pending = false) {
   const link = (href, name, on) => `<a class="${on ? 'active' : ''}" href="${href}">${name}</a>`;
+  if (u?.staffOnly) return `<div class="wrap bar">${brand()}<nav class="nav" aria-label="เมนูหลัก">${link('/admin/overview','หลังบ้านแอดมิน',true)}</nav><div class="end"><button class="btn secondary" type="button" data-logout>ออกจากหลังบ้าน</button></div></div>`;
   const groupPage = ['/projects', '/news', '/members'].includes(p);
   const links = groupPage
     ? link('/projects', 'โปรเจกต์', p === '/projects') + link('/news', 'ข่าวจากทีม', p === '/news') + link('/members', 'คนของไทดาลิส', p === '/members')
@@ -102,7 +103,7 @@ export function pageHeader(p, u, pending = false) {
 }
 export function shell(S) {
   document.querySelector('#top').innerHTML = pageHeader(location.pathname, S?.user);
-  document.querySelector('#bottom').innerHTML = groupFooter(S?.user);
+  document.querySelector('#bottom').innerHTML = groupFooter(S?.user?.staffOnly ? null : S?.user);
 }
 export function policy(kind, document) {
   const title = kind === 'privacy' ? 'นโยบายความเป็นส่วนตัว' : 'ข้อกำหนดการให้บริการ';

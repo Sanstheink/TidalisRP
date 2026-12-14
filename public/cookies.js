@@ -53,7 +53,7 @@ export function setupCookies() {
   dialog.innerHTML = `<div class="cookie-dialog-head"><h2 id="cookie-title">ตั้งค่าคุกกี้</h2>
     <button type="button" data-cookie-close aria-label="ปิดการตั้งค่าคุกกี้">×</button></div>
     <p>เลือกว่าเว็บไซต์จะจดจำอะไรบนเบราว์เซอร์นี้ คุณเปลี่ยนใจได้ที่ท้ายทุกหน้า</p>
-    <section><h3>คุกกี้ที่จำเป็น</h3><p>ใช้จำการเข้าสู่ระบบได้สูงสุด 14 วัน และตรวจสอบการเข้าสู่ระบบผ่าน Google หรือ Discord เป็นเวลา 10 นาที เราเก็บตัวเลือกคุกกี้ของคุณไว้ 180 วัน</p></section>
+    <section><h3>คุกกี้ที่จำเป็น</h3><p>ใช้จำการเข้าสู่ระบบได้สูงสุด 14 วัน คุกกี้สำหรับแอดมินที่เข้าผ่าน Supabase มีอายุสูงสุด 1 ชั่วโมง และคุกกี้ตรวจสอบการเข้าสู่ระบบผ่าน Google หรือ Discord มีอายุ 10 นาที เราเก็บตัวเลือกคุกกี้ของคุณไว้ 180 วัน</p></section>
     <section><label><input type="checkbox" name="rememberHero"><strong>จดจำฉากเมืองและแอนิเมชัน</strong></label><p>เก็บฉากและการตั้งค่าเล่นหรือหยุดที่คุณเลือกไว้สูงสุด 180 วัน เมื่อปิดตัวเลือกนี้ เว็บไซต์จะลบคุกกี้จดจำการแสดงผล</p></section>
     <div class="cookie-dialog-foot"><a href="/policy/privacy">นโยบายความเป็นส่วนตัว</a>
     <button type="button" data-cookie-save>บันทึกตัวเลือก</button></div>`;

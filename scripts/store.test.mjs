@@ -276,6 +276,12 @@ test('Realm Market application and commerce lifecycle', async t => {
       if (previousEnv === undefined) delete process.env.VERCEL; else process.env.VERCEL = previousEnv;
     }
   });
+  if (process.env.TIDALIS_TEST_DATABASE_URL) {
+    await t.test('Supabase staff provisioning, identity isolation and revocation', async t => {
+      const {verifySupabaseStaff} = await import('./supabase-staff.fixture.mjs');
+      await verifySupabaseStaff(call,player,t);
+    });
+  }
   await t.test('checkout is idempotent and ownership is enforced', async () => {
     const b = order('pass');
     pass = (await ok('order', b, player)).id;

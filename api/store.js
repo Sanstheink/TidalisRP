@@ -3,6 +3,10 @@ import { transaction } from '../server/postgres.mjs';
 import { ensure } from '../server/db.mjs';
 import { auth, account, base, fail, cookie, publicUser } from '../server/auth.mjs';
 import { apiStore, flush } from '../server/store.mjs';
+import {staffAccount} from '../server/supabase-staff.mjs';
+
+const staffActions = new Set(['session','logout','admin','slip','review','quote','reply','refund-close',
+  'application-review','season','catalog-edit','option','homepage-save','policy-save','community-save','retry']);
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -27,7 +31,8 @@ export default async function handler(req, res) {
       }
       if (!b || Array.isArray(b) || typeof b !== 'object') fail('คำขอไม่ถูกต้อง');
     }
-    if (action === 'session' && !cookie(req, 'realm_session')) {
+    const staffToken = url.searchParams.get('scope') === 'staff' && staffActions.has(action) ? cookie(req, 'tidalis_staff') : '';
+    if (action === 'session' && !staffToken && !cookie(req, 'realm_session')) {
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.end(JSON.stringify({user:null}));
     }
@@ -38,7 +43,7 @@ export default async function handler(req, res) {
     stage = 'database-init';
     await ensure();
     stage = 'session';
-    const u = await account(req);
+    const u = (staffToken && await staffAccount(staffToken)) || await account(req);
     stage = action === 'state' ? 'read-state' : 'handle-action';
     const result = action === 'session' ? {user:publicUser(u)} : (await auth(action, req, res, b, u, url)) ?? (await transaction(() => apiStore(action, b, u), ['apply','application-review','season','order','quote','cancel','review'].includes(action)));
     if (result.redirect) {

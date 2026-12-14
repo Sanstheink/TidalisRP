@@ -2,6 +2,7 @@ import {loginDestination} from '../public/routes.js';
 import { randomBytes, randomUUID, createHash, scrypt as rawScrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { sql, one } from './db.mjs';
+import {startStaffSession, endStaffSession} from './supabase-staff.mjs';
 const scrypt = promisify(rawScrypt);
 export const now = () => Math.floor(Date.now() / 1000),
   id = () => randomUUID(),
@@ -33,7 +34,8 @@ export const publicUser = u => u ? {
   oc: u.oc,
   age: u.age,
   terms: u.terms === termsVersion,
-  admin: isAdmin(u)
+  admin: isAdmin(u),
+  staffOnly: !!u.supabase_staff
 } : null;
 export const isAdmin = u => !!(u?.verified && u.staff_access);
 export const base = () => {
@@ -216,6 +218,11 @@ export async function auth(action, req, res, b, u, url) {
   if (action === 'login' || action === 'admin-login') {
     await limit(req, 'login', 35);
     const identifier = field(b.email, 1, 254);
+    if (action === 'admin-login' && b.provider === 'supabase') {
+      const staff = await startStaffSession(emailField(identifier), b.password);
+      setCookie(res, 'tidalis_staff', staff.token, staff.maxAge);
+      return {ok:true};
+    }
     const user = await one(selectAccount + ' WHERE email=?', [identifier.toLowerCase()]);
     if (!(await passwordMatches(b.password, user?.password)) || !user?.password) fail('อีเมลหรือรหัสผ่านไม่ถูกต้อง', 401);
     if (action === 'admin-login' && !isAdmin(user)) fail('บัญชีนี้เข้าใช้งานหลังบ้านไม่ได้', 403);
@@ -225,6 +232,11 @@ export async function auth(action, req, res, b, u, url) {
     };
   }
   if (action === 'logout') {
+    if (url.searchParams.get('scope') === 'staff' && cookie(req,'tidalis_staff')) {
+      await endStaffSession(cookie(req,'tidalis_staff'));
+      setCookie(res,'tidalis_staff','',0);
+      if (u?.supabase_staff || !isAdmin(u)) return {ok:true};
+    }
     await sql('DELETE FROM sessions WHERE token=?', [hash(cookie(req, 'realm_session'))]);
     setCookie(res, 'realm_session', '', 0);
     return {

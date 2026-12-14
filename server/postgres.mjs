@@ -38,7 +38,7 @@ export async function migrate(seed) {
   let stage = 'database-connect';
   await transaction(async () => {
     const tx = transactions.getStore();
-    const migrations = ['202612040001_tidalis','202612050001_discord','202612100001_policies','202612100002_staff','20261211022344_homepage_sections'];
+    const migrations = ['202612040001_tidalis','202612050001_discord','202612100001_policies','202612100002_staff','20261211022344_homepage_sections','20261213224752_supabase_staff_access'];
     const [registry] = await tx.unsafe("SELECT to_regclass('tidalis.migrations') AS name");
     if (registry.name) {
       const applied = await tx.unsafe('SELECT version FROM tidalis.migrations');
@@ -56,7 +56,8 @@ export async function migrate(seed) {
       stage = 'migration-file-' + version;
       const schema = readFileSync(new URL('../supabase/migrations/' + migration + '.sql',import.meta.url),'utf8');
       stage = 'migration-apply-' + version;
-      await tx.unsafe(schema).simple();
+      if (version !== '20261213224752' || (await tx.unsafe("SELECT to_regclass('auth.audit_log_entries') AS name"))[0].name)
+        await tx.unsafe(schema).simple();
       if (version === '202612040001') {
         stage = 'database-seed';
         await seed();

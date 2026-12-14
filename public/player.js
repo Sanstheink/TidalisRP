@@ -6,9 +6,10 @@ const socials = mode => {
   return `<div class="socials"><button class="btn secondary" type="button" data-oauth="google" data-mode="${mode}"><span aria-hidden="true" class="google-letter">G</span> ${label} Google</button><button class="btn secondary" type="button" data-oauth="discord" data-mode="${mode}">${I('disc')} ${label} Discord</button></div>`;
 };
 export function staffLogin(user) {
-  const credentials = input('อีเมลแอดมิน', 'email', 'email', '', 'required autocomplete="username"') +
+  const credentials = '<label>ประเภทบัญชีแอดมิน<select name="provider"><option value="tidalis">บัญชี Tidalis</option><option value="supabase">บัญชีจาก Supabase</option></select></label>' +
+    input('อีเมลแอดมิน', 'email', 'email', '', 'required autocomplete="username"') +
     input('รหัสผ่าน', 'password', 'password', '', 'required autocomplete="current-password"') +
-    '<a href="/forgot-password" class="textlink compact">ลืมรหัสผ่าน</a>';
+    '<a href="/forgot-password" class="textlink compact">ลืมรหัสผ่านบัญชี Tidalis</a>';
   const notice = user ? `บัญชี ${esc(user.username || user.email)} ไม่มีสิทธิ์เข้าหลังบ้าน กรุณาใช้บัญชีแอดมิน` :
     'ใช้บัญชีที่ได้รับสิทธิ์จาก Tidalis Group เพื่อจัดการโปรเจกต์';
   return `<div class="account-layout staff-login"><aside class="account-scene" aria-hidden="true"><img src="/assets/city-aerial.webp" alt=""><span>Tidalis<br><em>Group</em></span></aside>

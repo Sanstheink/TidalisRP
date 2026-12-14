@@ -17,7 +17,8 @@ function toast(t) {
   timer = setTimeout(() => node.textContent = '', 5000);
 }
 async function api(action, data, view = '') {
-  const resp = await fetch('/api/store?action=' + encodeURIComponent(action) + (view ? '&view=' + encodeURIComponent(view) : ''), data === undefined ? {
+  const scope = location.pathname.startsWith('/admin/') ? '&scope=staff' : '';
+  const resp = await fetch('/api/store?action=' + encodeURIComponent(action) + scope + (view ? '&view=' + encodeURIComponent(view) : ''), data === undefined ? {
     cache: 'no-store'
   } : {
     method: 'POST',
